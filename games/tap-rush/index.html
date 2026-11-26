@@ -1,0 +1,18 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<style>html,body{margin:0;height:100%;background:#0b1210;overflow:hidden;font:700 20px system-ui;color:#eef3ef;touch-action:manipulation}canvas{display:block;width:100%;height:100%}</style></head>
+<body><canvas id="c"></canvas><script>
+const K='tap-rush:best',c=document.getElementById('c'),x=c.getContext('2d');
+let W,H,t,score=null,time=0,on=false,last=0,best=+localStorage.getItem(K)||0;
+const cols=['#f2403a','#ff8a1f','#2ee66b'];
+function size(){W=c.width=innerWidth;H=c.height=innerHeight}size();addEventListener('resize',size);
+function spawn(){t={x:60+Math.random()*(W-120),y:100+Math.random()*(H-160),r:42,col:cols[Math.random()*3|0]}}
+function start(){score=0;time=20;on=true;spawn()}
+function draw(n){const d=Math.min((n-last)/1000,.1);last=n;x.clearRect(0,0,W,H);x.fillStyle='#eef3ef';
+ x.textAlign='left';x.fillText('Score '+(score||0),16,36);x.textAlign='right';x.fillText('Best '+best,W-16,36);
+ if(on){time-=d;if(time<=0){on=false;if(score>best){best=score;localStorage.setItem(K,best)}}
+  x.fillStyle=t.col;x.beginPath();x.arc(t.x,t.y,t.r,0,7);x.fill();x.fillStyle='#eef3ef';x.textAlign='center';x.fillText(Math.ceil(time)+'s',W/2,36)}
+ else{x.textAlign='center';x.fillText(score!==null?'Time up! Tap to play again':'Tap to start',W/2,H/2)}
+ requestAnimationFrame(draw)}
+c.addEventListener('pointerdown',e=>{if(!on)return start();if(Math.hypot(e.clientX-t.x,e.clientY-t.y)<=t.r+8){score++;spawn()}});
+requestAnimationFrame(draw);
+</script></body></html>

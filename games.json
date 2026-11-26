@@ -1,0 +1,69 @@
+[
+  {
+    "slug": "tap-rush",
+    "title": "Tap Rush",
+    "type": "2D",
+    "tags": [
+      "arcade",
+      "reflex"
+    ],
+    "thumb": "games/tap-rush/thumb.webp",
+    "description": "Hit every target before the clock runs out. Beat your best score.",
+    "added": "2026-11-25"
+  },
+  {
+    "slug": "super-cricket-arcade-2d",
+    "title": "Super Cricket Arcade 2D",
+    "type": "2D",
+    "tags": [
+      "cricket",
+      "arcade",
+      "sports"
+    ],
+    "thumb": "games/super-cricket-arcade-2d/thumb.webp",
+    "description": "Bat, bowl and compete in a fast 2D cricket arcade.",
+    "added": "2026-11-25"
+  },
+  {
+    "slug": "3d-cricket",
+    "title": "eSZ 3D Cricket",
+    "type": "3D",
+    "tags": [
+      "cricket",
+      "sports"
+    ],
+    "thumb": "games/3d-cricket/thumb.webp",
+    "description": "Experience the thrill of 3D cricket in this exciting arcade game.",
+    "added": "2026-11-25"
+  },
+  {
+    "slug": "village-heist",
+    "title": "Village Heist",
+    "type": "3D",
+    "tags": [
+      "action",
+      "adventure",
+      "stealth"
+    ],
+    "thumb": "games/village-heist/thumb.webp",
+    "description": "Infiltrate the village and complete the heist without being detected.",
+    "added": "2026-11-25"
+  },
+  {
+    "slug": "dholakpur-adventures",
+    "title": "Dholakpur Adventures",
+    "type": "3D",
+    "tags": [
+      "explore",
+      "adventure",
+      "car"
+    ],
+    "thumb": "games/dholakpur-adventures/thumb.webp",
+    "description": "Drive through the streets of Dholakpur in this exciting 3D car adventure.",
+    "added": "2026-11-25"
+  }
+
+
+]
+
+  

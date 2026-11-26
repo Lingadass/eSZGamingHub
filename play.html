@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Play | eSportZignal</title>
+<meta name="theme-color" content="#0b1210">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body class="playpage">
+<header class="bar">
+  <a class="brand" href="./"><img src="icons/icon-192.png" alt="" width="34" height="34"><span>eSport<b>Zignal</b></span></a>
+  <h1 id="title" class="ptitle">Loading</h1>
+  <button id="reload" class="btn ghost">Restart</button>
+  <button id="full" class="btn">Fullscreen</button>
+</header>
+<main class="stage">
+  <iframe id="frame" title="Game" allow="fullscreen; gamepad; autoplay" sandbox="allow-scripts allow-same-origin allow-pointer-lock allow-fullscreen allow-forms"></iframe>
+  <p id="missing" class="empty" hidden>That game was not found. <a href="./">Back to all games</a></p>
+</main>
+<script src="js/app.js"></script>
+</body>
+</html>

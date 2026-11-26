@@ -1,0 +1,2758 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Super Cricket Arcade 2D — eSportZignal | Created by DOS</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,600;0,700;1,700&family=Cinzel:wght@600;700&family=Inter:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background-color: #060609;
+      font-family: 'Chakra Petch', 'Inter', sans-serif;
+      color: #ffffff;
+    }
+
+    #game-wrapper {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at center, #0e2a36 0%, #050d11 100%);
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+  </style>
+</head>
+<body>
+  <div id="game-wrapper">
+    <canvas id="gameCanvas"></canvas>
+  </div>
+
+  <script>
+    /**
+     * ============================================================================
+     * SUPER CRICKET ARCADE 2D
+     * Presented by eSportZignal (eSZ) — Created by DOS
+     * Single-File HTML5 Canvas Game
+     * ============================================================================
+     */
+
+    // ============================================================================
+    // 1. CONSTANTS, FRANCHISES, QUICK PLAY & 12 CHALLENGE MISSIONS
+    // ============================================================================
+    const TEAMS = [
+      { id: "MUM", name: "MUMBAI",    short: "MUM", primary: "#004BA0", secondary: "#D1AB3E" },
+      { id: "CHE", name: "CHENNAI",   short: "CHE", primary: "#FDB913", secondary: "#0055A5" },
+      { id: "BLR", name: "BENGALURU", short: "BLR", primary: "#EC1C24", secondary: "#1C1C1C" },
+      { id: "KOL", name: "KOLKATA",   short: "KOL", primary: "#3A225D", secondary: "#D4AF37" },
+      { id: "DEL", name: "DELHI",     short: "DEL", primary: "#004C93", secondary: "#EF1B23" },
+      { id: "HYD", name: "HYDERABAD", short: "HYD", primary: "#FF822A", secondary: "#1A1A1A" },
+      { id: "RAJ", name: "RAJASTHAN", short: "RAJ", primary: "#EA1A85", secondary: "#1B458F" },
+      { id: "PUN", name: "PUNJAB",    short: "PUN", primary: "#D71920", secondary: "#C0C0C0" }
+    ];
+
+    const ROUND_CONFIGS = [
+      { title: "QUARTERFINAL", overs: 2, targetBase: 22, aiSpeed: 1.05, spinChance: 0.22, swingChance: 0.25 },
+      { title: "SEMIFINAL",    overs: 3, targetBase: 38, aiSpeed: 1.22, spinChance: 0.36, swingChance: 0.36 },
+      { title: "GRAND FINAL",  overs: 5, targetBase: 68, aiSpeed: 1.38, spinChance: 0.45, swingChance: 0.45 }
+    ];
+
+    const SHOT_DIRS = {
+      LEFT:     { id: "LEFT",     label: "OFF / LEG", angle: -0.58 },
+      STRAIGHT: { id: "STRAIGHT", label: "STRAIGHT",  angle: 0.0 },
+      RIGHT:    { id: "RIGHT",    label: "COVER / SQ", angle: 0.58 }
+    };
+
+    const QUICK_PLAY_OVERS = [1, 3, 5, 10];
+    const QUICK_PLAY_DIFFS = [
+      { id: "ROOKIE", label: "ROOKIE", rpo: 8,  aiSpeed: 0.92, spinChance: 0.14, swingChance: 0.14 },
+      { id: "PRO",    label: "PRO",    rpo: 11, aiSpeed: 1.18, spinChance: 0.30, swingChance: 0.30 },
+      { id: "LEGEND", label: "LEGEND", rpo: 14, aiSpeed: 1.40, spinChance: 0.42, swingChance: 0.42 }
+    ];
+
+    const CHALLENGE_TASKS = [
+      {
+        id: "CH01", title: "SUPER OVER THRILLER",
+        desc: "Chase 18 runs in 6 balls with 1 wicket in hand",
+        balls: 6, target: 18, wicketsMax: 1, aiSpeed: 1.18, spinChance: 0.25, swingChance: 0.30,
+        playerIdx: 0, oppIdx: 1
+      },
+      {
+        id: "CH02", title: "SIXER BLITZ",
+        desc: "Score 24 runs in 6 balls — hit at least 3 Sixes!",
+        balls: 6, target: 24, wicketsMax: 2, aiSpeed: 1.12, spinChance: 0.20, swingChance: 0.25,
+        minSixes: 3, playerIdx: 2, oppIdx: 3
+      },
+      {
+        id: "CH03", title: "YORKER SURVIVAL",
+        desc: "Face 6 toe-crushing yorkers & score 12 runs",
+        balls: 6, target: 12, wicketsMax: 1, aiSpeed: 1.24, spinChance: 0.0, swingChance: 0.0,
+        forcedDeliveryType: "YORKER", playerIdx: 1, oppIdx: 5
+      },
+      {
+        id: "CH04", title: "LAST-BALL FINISH",
+        desc: "Need 6 runs off 1 ball against a Pro spinner!",
+        balls: 1, target: 6, wicketsMax: 1, aiSpeed: 1.22, spinChance: 1.0, swingChance: 0.0,
+        playerIdx: 4, oppIdx: 3
+      },
+      {
+        id: "CH05", title: "BOUNDARIES ONLY!",
+        desc: "Score 16 in 6 balls — singles & twos don't count!",
+        balls: 6, target: 16, wicketsMax: 2, aiSpeed: 1.20, spinChance: 0.25, swingChance: 0.30,
+        boundariesOnly: true, playerIdx: 5, oppIdx: 0
+      },
+      {
+        id: "CH06", title: "NO DOT BALLS!",
+        desc: "Score 15 in 6 balls — 1 dot ball fails the mission!",
+        balls: 6, target: 15, wicketsMax: 1, aiSpeed: 1.18, spinChance: 0.25, swingChance: 0.25,
+        noDotsAllowed: true, playerIdx: 7, oppIdx: 2
+      },
+      {
+        id: "CH07", title: "POWERPLAY SURGE",
+        desc: "Chase 30 in 10 balls against lethal swing pace",
+        balls: 10, target: 30, wicketsMax: 2, aiSpeed: 1.32, spinChance: 0.05, swingChance: 0.85,
+        playerIdx: 2, oppIdx: 5
+      },
+      {
+        id: "CH08", title: "SPIN TRAP",
+        desc: "Chase 20 in 8 balls against heavy leg & off spin",
+        balls: 8, target: 20, wicketsMax: 2, aiSpeed: 1.16, spinChance: 0.90, swingChance: 0.05,
+        playerIdx: 3, oppIdx: 6
+      },
+      {
+        id: "CH09", title: "CHASE MASTER",
+        desc: "Chase 22 in 12 balls with at least 3 boundaries (4s/6s)",
+        balls: 12, target: 22, wicketsMax: 2, aiSpeed: 1.14, spinChance: 0.25, swingChance: 0.25,
+        minBoundaries: 3, playerIdx: 6, oppIdx: 7
+      },
+      {
+        id: "CH10", title: "WICKET-FREE RUN",
+        desc: "Chase 28 in 12 balls without losing a single wicket!",
+        balls: 12, target: 28, wicketsMax: 1, aiSpeed: 1.24, spinChance: 0.30, swingChance: 0.30,
+        playerIdx: 1, oppIdx: 4
+      },
+      {
+        id: "CH11", title: "DEATH OVERS MAYHEM",
+        desc: "Chase 38 runs in 12 balls with 2 wickets left",
+        balls: 12, target: 38, wicketsMax: 2, aiSpeed: 1.30, spinChance: 0.32, swingChance: 0.35,
+        playerIdx: 0, oppIdx: 2
+      },
+      {
+        id: "CH12", title: "GRAND CHAMPION TRIAL",
+        desc: "Chase 50 in 18 balls vs Legend AI with 1 wicket!",
+        balls: 18, target: 50, wicketsMax: 1, aiSpeed: 1.42, spinChance: 0.42, swingChance: 0.42,
+        playerIdx: 0, oppIdx: 1
+      }
+    ];
+
+    // ============================================================================
+    // 2. PROCEDURAL WEB AUDIO SYNTHESIZER (BGM & SFX)
+    // ============================================================================
+    class SoundEngine {
+      constructor() {
+        this.ctx = null;
+        this.muted = localStorage.getItem("cricket_muted_v1") === "true";
+        this.bgmTimer = null;
+        this.bgmStep = 0;
+        this.isBgmPlaying = false;
+      }
+
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) {
+            this.ctx = new AudioCtx();
+          }
+        }
+        if (this.ctx && this.ctx.state === "suspended") {
+          this.ctx.resume();
+        }
+      }
+
+      toggleMute() {
+        this.muted = !this.muted;
+        localStorage.setItem("cricket_muted_v1", this.muted);
+        if (this.muted) {
+          this.stopBGM();
+        } else {
+          this.init();
+          this.startBGM();
+        }
+        return this.muted;
+      }
+
+      startBGM() {
+        if (this.muted || this.isBgmPlaying) return;
+        this.init();
+        if (!this.ctx) return;
+        this.isBgmPlaying = true;
+        this.bgmStep = 0;
+
+        const scale = [130.81, 146.83, 164.81, 196.00, 220.00, 261.63];
+        const pattern = [0, 0, 2, 3, 4, 3, 2, 1, 0, 0, 3, 4, 5, 4, 3, 2];
+
+        this.bgmTimer = setInterval(() => {
+          if (this.muted || !this.ctx || this.ctx.state !== "running") return;
+          const now = this.ctx.currentTime;
+          const noteIdx = pattern[this.bgmStep % pattern.length];
+          const freq = scale[noteIdx];
+
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(freq, now);
+          gain.gain.setValueAtTime(0.035, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.19);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.2);
+
+          if (this.bgmStep % 2 === 0) {
+            this.playNoiseTick(0.015, 0.04);
+          }
+          this.bgmStep++;
+        }, 210);
+      }
+
+      stopBGM() {
+        this.isBgmPlaying = false;
+        if (this.bgmTimer) {
+          clearInterval(this.bgmTimer);
+          this.bgmTimer = null;
+        }
+      }
+
+      playNoiseTick(vol = 0.04, dur = 0.06) {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const bufferSize = this.ctx.sampleRate * dur;
+        const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+
+        const noise = this.ctx.createBufferSource();
+        noise.buffer = buffer;
+
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = "highpass";
+        filter.frequency.value = 3200;
+
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(vol, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+        noise.start(now);
+      }
+
+      playClick() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(620, now);
+        osc.frequency.exponentialRampToValueAtTime(880, now + 0.06);
+        gain.gain.setValueAtTime(0.12, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.075);
+      }
+
+      playBatHit(power = 1.0) {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(240 + power * 110, now);
+        osc.frequency.exponentialRampToValueAtTime(65, now + 0.11);
+        gain.gain.setValueAtTime(0.32 * power, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.13);
+
+        this.playNoiseTick(0.24 * power, 0.08);
+      }
+
+      playBoundary(isSix = false) {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const notes = isSix ? [523.25, 659.25, 783.99, 1046.50] : [440, 554.37, 659.25];
+        notes.forEach((freq, idx) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = isSix ? "sawtooth" : "triangle";
+          osc.frequency.setValueAtTime(freq, now + idx * 0.09);
+          gain.gain.setValueAtTime(0.14, now + idx * 0.09);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.09 + 0.28);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now + idx * 0.09);
+          osc.stop(now + idx * 0.09 + 0.3);
+        });
+      }
+
+      playWicket() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        [320, 260, 190, 130].forEach((f, i) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = "square";
+          osc.frequency.setValueAtTime(f, now + i * 0.07);
+          gain.gain.setValueAtTime(0.14, now + i * 0.07);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.07 + 0.12);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now + i * 0.07);
+          osc.stop(now + i * 0.07 + 0.13);
+        });
+      }
+
+      playVictoryFanfare() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const melody = [523.25, 659.25, 783.99, 1046.50, 783.99, 1046.50];
+        const times  = [0, 0.12, 0.24, 0.36, 0.52, 0.66];
+        melody.forEach((f, i) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(f, now + times[i]);
+          gain.gain.setValueAtTime(0.18, now + times[i]);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + times[i] + 0.32);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now + times[i]);
+          osc.stop(now + times[i] + 0.34);
+        });
+      }
+    }
+
+    // ============================================================================
+    // 3. PERSISTENT CAMPAIGN, TOURNAMENT & CHALLENGE MANAGERS
+    // ============================================================================
+    class CampaignManager {
+      constructor() {
+        const saved = JSON.parse(localStorage.getItem("cricket_campaign_v1"));
+        this.stars = Array.isArray(saved) && saved.length === 50 ? saved : new Array(50).fill(0);
+        this.page = 0;
+      }
+
+      save() {
+        localStorage.setItem("cricket_campaign_v1", JSON.stringify(this.stars));
+      }
+
+      getTotalStars() {
+        return this.stars.reduce((a, b) => a + b, 0);
+      }
+
+      isUnlocked(levelIdx) {
+        if (levelIdx === 0) return true;
+        return this.stars[levelIdx - 1] > 0;
+      }
+
+      getLevelConfig(levelIdx) {
+        const lvl = levelIdx + 1;
+        const overs = lvl <= 10 ? 1 : lvl <= 25 ? 2 : lvl <= 40 ? 3 : 4;
+        const baseRpo = 8 + Math.floor(lvl / 6);
+        const target = overs * baseRpo + (lvl % 3);
+        const aiSpeed = 0.92 + (lvl / 50) * 0.52;
+        const spinChance = Math.min(0.45, 0.1 + (lvl / 50) * 0.35);
+        const swingChance = Math.min(0.45, 0.1 + (lvl / 50) * 0.35);
+        const playerTeam = TEAMS[levelIdx % TEAMS.length];
+        const opponentTeam = TEAMS[(levelIdx + 3) % TEAMS.length];
+
+        return {
+          mode: "CAMPAIGN",
+          levelIdx,
+          roundName: `LEVEL ${lvl} / 50`,
+          overs,
+          target,
+          wicketsMax: 3,
+          aiSpeed,
+          spinChance,
+          swingChance,
+          playerTeam,
+          opponentTeam
+        };
+      }
+
+      completeLevel(levelIdx, wicketsRemaining) {
+        const earned = wicketsRemaining >= 3 ? 3 : wicketsRemaining === 2 ? 2 : 1;
+        if (earned > this.stars[levelIdx]) {
+          this.stars[levelIdx] = earned;
+          this.save();
+        }
+        return earned;
+      }
+    }
+
+    class TournamentManager {
+      constructor() {
+        this.state = JSON.parse(localStorage.getItem("cricket_tourney_v1")) || {
+          active: false,
+          round: 0,
+          playerTeamId: "MUM",
+          qf: [],
+          sf: [],
+          final: [],
+          champion: null,
+          trophies: 0
+        };
+      }
+
+      save() {
+        localStorage.setItem("cricket_tourney_v1", JSON.stringify(this.state));
+      }
+
+      startNewTournament(selectedTeamId) {
+        const playerTeam = TEAMS.find(t => t.id === selectedTeamId) || TEAMS[0];
+        const opponents = TEAMS.filter(t => t.id !== playerTeam.id).sort(() => Math.random() - 0.5);
+
+        this.state = {
+          ...this.state,
+          active: true,
+          round: 0,
+          playerTeamId: playerTeam.id,
+          qf: [playerTeam, ...opponents],
+          sf: [],
+          final: [],
+          champion: null
+        };
+        this.save();
+      }
+
+      getCurrentMatchConfig() {
+        const r = this.state.round;
+        const cfg = ROUND_CONFIGS[r];
+        const opponent = r === 0 ? this.state.qf[1] : r === 1 ? this.state.sf[1] : this.state.final[1];
+        const target = cfg.targetBase + Math.floor(Math.random() * 7) - 3;
+
+        return {
+          mode: "TOURNAMENT",
+          roundIndex: r,
+          roundName: cfg.title,
+          overs: cfg.overs,
+          target,
+          wicketsMax: 3,
+          aiSpeed: cfg.aiSpeed,
+          spinChance: cfg.spinChance,
+          swingChance: cfg.swingChance,
+          playerTeam: TEAMS.find(t => t.id === this.state.playerTeamId) || TEAMS[0],
+          opponentTeam: opponent || TEAMS[1]
+        };
+      }
+
+      reportMatchResult(playerWon) {
+        if (!playerWon) {
+          this.state.active = false;
+          this.save();
+          return "ELIMINATED";
+        }
+
+        const playerTeam = TEAMS.find(t => t.id === this.state.playerTeamId);
+
+        if (this.state.round === 0) {
+          this.state.sf = [
+            playerTeam,
+            Math.random() > 0.5 ? this.state.qf[2] : this.state.qf[3],
+            Math.random() > 0.5 ? this.state.qf[4] : this.state.qf[5],
+            Math.random() > 0.5 ? this.state.qf[6] : this.state.qf[7]
+          ];
+          this.state.round = 1;
+        } else if (this.state.round === 1) {
+          this.state.final = [
+            playerTeam,
+            Math.random() > 0.5 ? this.state.sf[2] : this.state.sf[3]
+          ];
+          this.state.round = 2;
+        } else if (this.state.round === 2) {
+          this.state.champion = playerTeam;
+          this.state.trophies += 1;
+          this.state.active = false;
+        }
+
+        this.save();
+        return this.state.champion ? "CHAMPION" : "ADVANCE";
+      }
+    }
+
+    class ChallengeManager {
+      constructor() {
+        const saved = JSON.parse(localStorage.getItem("cricket_challenges_v1"));
+        this.completed = Array.isArray(saved) && saved.length === CHALLENGE_TASKS.length
+          ? saved
+          : new Array(CHALLENGE_TASKS.length).fill(false);
+        this.page = 0;
+      }
+
+      save() {
+        localStorage.setItem("cricket_challenges_v1", JSON.stringify(this.completed));
+      }
+
+      getCompletedCount() {
+        return this.completed.filter(Boolean).length;
+      }
+
+      getChallengeConfig(idx) {
+        const task = CHALLENGE_TASKS[idx];
+        return {
+          mode: "CHALLENGE",
+          challengeIdx: idx,
+          roundName: `TASK ${idx + 1}: ${task.title}`,
+          taskTitle: task.title,
+          taskDesc: task.desc,
+          overs: Math.ceil(task.balls / 6),
+          customTotalBalls: task.balls,
+          target: task.target,
+          wicketsMax: task.wicketsMax,
+          aiSpeed: task.aiSpeed,
+          spinChance: task.spinChance,
+          swingChance: task.swingChance,
+          boundariesOnly: !!task.boundariesOnly,
+          noDotsAllowed: !!task.noDotsAllowed,
+          minSixes: task.minSixes || 0,
+          minBoundaries: task.minBoundaries || 0,
+          forcedDeliveryType: task.forcedDeliveryType || null,
+          playerTeam: TEAMS[task.playerIdx % TEAMS.length],
+          opponentTeam: TEAMS[task.oppIdx % TEAMS.length]
+        };
+      }
+
+      markCompleted(idx) {
+        this.completed[idx] = true;
+        this.save();
+      }
+    }
+
+    // ============================================================================
+    // 4. MAIN GAME ENGINE & RESPONSIVE CANVAS RENDERER
+    // ============================================================================
+    class CricketArcadeGame {
+      constructor() {
+        this.canvas = document.getElementById("gameCanvas");
+        this.ctx = this.canvas.getContext("2d");
+
+        this.sound = new SoundEngine();
+        this.campaign = new CampaignManager();
+        this.tourney = new TournamentManager();
+        this.challenges = new ChallengeManager();
+
+        // Screen states: INTRO, MENU, CAMPAIGN_SELECT, TEAM_SELECT, TOURNEY_BRACKET, QUICK_PLAY, CHALLENGE_SELECT, MATCH, MATCH_RESULT
+        this.screen = "INTRO";
+        this.introTimer = 0;
+        this.introDuration = 5.0;
+
+        this.selectedTeamId = this.tourney.state.playerTeamId || "MUM";
+
+        // Quick Play Setup State
+        this.qpPlayerIdx = 0;
+        this.qpOppIdx = 1;
+        this.qpOversIdx = 1; // Default 3 Overs
+        this.qpDiffIdx = 1;  // Default Pro
+
+        // Interactive UI Hitboxes refreshed each render frame
+        this.hitboxes = [];
+
+        // Match & Gameplay State
+        this.matchCfg = null;
+        this.matchState = null;
+
+        // Visual FX
+        this.particles = [];
+        this.floatingTexts = [];
+        this.shakeTime = 0;
+        this.shakeMagnitude = 0;
+        this.lastResultData = null;
+
+        // Viewport Dimensions
+        this.width = 0;
+        this.height = 0;
+        this.dpr = 1;
+
+        this.bindEvents();
+        this.resize();
+      }
+
+      bindEvents() {
+        window.addEventListener("resize", () => this.resize());
+
+        // Pointer / Touch Unified Click Handler
+        this.canvas.addEventListener("pointerdown", (e) => {
+          e.preventDefault();
+          this.sound.init();
+          if (!this.sound.muted && !this.sound.isBgmPlaying) {
+            this.sound.startBGM();
+          }
+
+          const rect = this.canvas.getBoundingClientRect();
+          const x = e.clientX - rect.left;
+          const y = e.clientY - rect.top;
+          this.handlePointerDown(x, y);
+        });
+
+        // Keyboard Controls for Desktop Playability
+        window.addEventListener("keydown", (e) => {
+          if (this.screen === "INTRO" && (e.code === "Space" || e.code === "Enter" || e.code === "Escape")) {
+            e.preventDefault();
+            this.screen = "MENU";
+            return;
+          }
+          if (this.screen !== "MATCH" || !this.matchState) return;
+          if (e.code === "ArrowLeft" || e.code === "KeyA") {
+            this.setShotDirection("LEFT");
+          } else if (e.code === "ArrowDown" || e.code === "KeyS") {
+            this.setShotDirection("STRAIGHT");
+          } else if (e.code === "ArrowRight" || e.code === "KeyD") {
+            this.setShotDirection("RIGHT");
+          } else if (e.code === "Space" || e.code === "ArrowUp" || e.code === "KeyW" || e.code === "Enter") {
+            e.preventDefault();
+            this.triggerSwing(true);
+          } else if (e.code === "ShiftLeft" || e.code === "ShiftRight") {
+            e.preventDefault();
+            this.triggerSwing(false);
+          }
+        });
+      }
+
+      resize() {
+        const wrapper = document.getElementById("game-wrapper");
+        this.width = wrapper.clientWidth;
+        this.height = wrapper.clientHeight;
+        this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+        this.canvas.width = Math.floor(this.width * this.dpr);
+        this.canvas.height = Math.floor(this.height * this.dpr);
+        this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+      }
+
+      registerHitbox(x, y, w, h, action) {
+        this.hitboxes.push({ x, y, w, h, action });
+      }
+
+      handlePointerDown(px, py) {
+        for (let i = this.hitboxes.length - 1; i >= 0; i--) {
+          const hb = this.hitboxes[i];
+          if (px >= hb.x && px <= hb.x + hb.w && py >= hb.y && py <= hb.y + hb.h) {
+            this.sound.playClick();
+            hb.action();
+            return;
+          }
+        }
+      }
+
+      // --------------------------------------------------------------------------
+      // MATCH INITIALIZATION & CRICKET SIMULATION ENGINE
+      // --------------------------------------------------------------------------
+      startMatch(config) {
+        this.matchCfg = config;
+        this.particles = [];
+        this.floatingTexts = [];
+
+        this.matchState = {
+          runs: 0,
+          wickets: 0,
+          ballsBowled: 0,
+          totalBalls: config.customTotalBalls || config.overs * 6,
+          sixesHit: 0,
+          boundariesHit: 0,
+          recentBalls: [],
+          shotDir: "STRAIGHT",
+          shotLoft: true,
+
+          // Delivery State Machine: "READY" -> "RUNUP" -> "BOWLING" -> "HIT" / "DEAD"
+          phase: "READY",
+          phaseTimer: 0.75,
+
+          // Bowler & Ball coordinates
+          bowlerY: -0.18,
+          ballX: 0,
+          ballY: 0,
+          ballZ: 28,
+          ballVx: 0,
+          ballVy: 0,
+          ballVz: 0,
+          bounceY: 0.72,
+          hasBounced: false,
+          deliveryType: "PACE",
+          swingForce: 0,
+          spinForce: 0,
+
+          // Batter swing animation
+          swingProgress: 0,
+          isSwinging: false,
+          swingLoftChoice: true,
+
+          // Fielders
+          fielders: this.generateFielders()
+        };
+
+        this.screen = "MATCH";
+      }
+
+      generateFielders() {
+        const angles = [
+          -2.4, -1.75, -1.15, -0.55,
+           0.55,  1.15,  1.75,  2.4, 3.05
+        ];
+        return angles.map((ang, i) => ({
+          baseAngle: ang,
+          angle: ang,
+          dist: i % 2 === 0 ? 0.56 : 0.82,
+          x: 0,
+          y: 0
+        }));
+      }
+
+      prepareNextDelivery() {
+        const ms = this.matchState;
+        const cfg = this.matchCfg;
+
+        const hasMetTarget = ms.runs >= cfg.target;
+        const hasMetSixes = !cfg.minSixes || ms.sixesHit >= cfg.minSixes;
+        const hasMetBoundaries = !cfg.minBoundaries || ms.boundariesHit >= cfg.minBoundaries;
+
+        if (hasMetTarget && hasMetSixes && hasMetBoundaries) {
+          this.finishMatch(true);
+          return;
+        }
+        if (ms.wickets >= cfg.wicketsMax || ms.ballsBowled >= ms.totalBalls) {
+          this.finishMatch(false);
+          return;
+        }
+
+        const r = Math.random();
+        let type = "PACE";
+        let bounceY = 0.66 + Math.random() * 0.14;
+        let swingForce = 0;
+        let spinForce = 0;
+        let lineX = (Math.random() - 0.5) * 0.22;
+
+        if (cfg.forcedDeliveryType === "YORKER") {
+          type = "YORKER";
+          bounceY = 0.92;
+        } else if (r < cfg.spinChance) {
+          type = Math.random() > 0.5 ? "LEGSPIN" : "OFFSPIN";
+          spinForce = (type === "LEGSPIN" ? 0.55 : -0.55) * (0.85 + Math.random() * 0.4);
+          bounceY = 0.68 + Math.random() * 0.10;
+        } else if (r < cfg.spinChance + cfg.swingChance) {
+          type = Math.random() > 0.5 ? "INSWING" : "OUTSWING";
+          swingForce = (type === "INSWING" ? -0.35 : 0.35);
+        } else if (Math.random() < 0.22 && cfg.aiSpeed > 1.1) {
+          type = "YORKER";
+          bounceY = 0.92;
+        }
+
+        ms.phase = "RUNUP";
+        ms.phaseTimer = 0.55;
+        ms.bowlerY = -0.22;
+        ms.ballX = lineX;
+        ms.ballY = 0.02;
+        ms.ballZ = 34;
+        ms.bounceY = bounceY;
+        ms.hasBounced = false;
+        ms.deliveryType = type;
+        ms.swingForce = swingForce;
+        ms.spinForce = spinForce;
+        ms.isSwinging = false;
+        ms.swingProgress = 0;
+
+        ms.fielders.forEach(f => {
+          f.angle = f.baseAngle + (Math.random() - 0.5) * 0.16;
+        });
+
+        this.spawnFloatingText(type, this.width * 0.5, this.height * 0.26, "#38BDF8", 18);
+      }
+
+      setShotDirection(dir) {
+        if (!this.matchState) return;
+        this.matchState.shotDir = dir;
+      }
+
+      triggerSwing(isLoft = true) {
+        const ms = this.matchState;
+        if (!ms || ms.phase !== "BOWLING" || ms.isSwinging) return;
+
+        ms.isSwinging = true;
+        ms.swingProgress = 0.01;
+        ms.swingLoftChoice = isLoft;
+
+        const distToCrease = Math.abs(ms.ballY - 0.96);
+
+        if (distToCrease <= 0.13) {
+          const timingQuality = 1 - (distToCrease / 0.13);
+          this.resolveBatContact(timingQuality, isLoft);
+        } else {
+          this.sound.playNoiseTick(0.15, 0.08);
+          this.spawnFloatingText(ms.ballY < 0.96 ? "TOO EARLY!" : "TOO LATE!", this.width * 0.5, this.height * 0.58, "#F87171", 22);
+        }
+      }
+
+      resolveBatContact(timingQuality, isLoft) {
+        const ms = this.matchState;
+        ms.phase = "HIT";
+        ms.ballsBowled++;
+
+        const dirObj = SHOT_DIRS[ms.shotDir];
+        const angleSpread = (Math.random() - 0.5) * 0.28;
+        const shotAngle = dirObj.angle + angleSpread;
+
+        const power = (0.55 + timingQuality * 0.45) * (isLoft ? 1.18 : 0.85);
+        this.sound.playBatHit(Math.min(1.2, power));
+
+        const speed = 0.85 + power * 1.15;
+        ms.ballVx = Math.sin(shotAngle) * speed * 1.45;
+        ms.ballVy = -Math.cos(shotAngle) * speed * 1.15;
+        ms.ballVz = isLoft ? (140 + timingQuality * 165) : (25 + timingQuality * 35);
+
+        let runsScored = 0;
+        let isWicket = false;
+        let label = "";
+        let color = "#FFFFFF";
+
+        if (timingQuality > 0.74 && isLoft) {
+          runsScored = 6;
+          label = "MASSIVE SIX! +6";
+          color = "#FACC15";
+          this.triggerShake(10, 0.35);
+          this.sound.playBoundary(true);
+          this.spawnBurst(this.width * 0.5, this.height * 0.68, "#FACC15", 28);
+        } else if (timingQuality > 0.56) {
+          runsScored = 4;
+          label = "CRACKING FOUR! +4";
+          color = "#4ADE80";
+          this.triggerShake(6, 0.22);
+          this.sound.playBoundary(false);
+          this.spawnBurst(this.width * 0.5, this.height * 0.68, "#4ADE80", 18);
+        } else if (timingQuality > 0.30) {
+          if (isLoft && Math.random() < 0.48) {
+            isWicket = true;
+            label = "CAUGHT IN THE DEEP!";
+            color = "#EF4444";
+          } else {
+            runsScored = timingQuality > 0.44 ? 2 : 1;
+            label = runsScored === 2 ? "QUICK TWO +2" : "SINGLE +1";
+            color = "#38BDF8";
+          }
+        } else {
+          if (isLoft && Math.random() < 0.65) {
+            isWicket = true;
+            label = "TOP EDGE... CAUGHT!";
+            color = "#EF4444";
+          } else {
+            runsScored = 0;
+            label = "DOT BALL";
+            color = "#94A3B8";
+          }
+        }
+
+        if (isWicket) {
+          ms.wickets++;
+          ms.recentBalls.push("W");
+          this.sound.playWicket();
+          this.triggerShake(9, 0.3);
+        } else {
+          let effectiveRuns = runsScored;
+          if (this.matchCfg.boundariesOnly && runsScored > 0 && runsScored < 4) {
+            effectiveRuns = 0;
+            label = "BOUNDARIES ONLY! (0)";
+            color = "#F87171";
+          }
+
+          if (effectiveRuns === 6) {
+            ms.sixesHit++;
+            ms.boundariesHit++;
+          } else if (effectiveRuns === 4) {
+            ms.boundariesHit++;
+          }
+
+          ms.runs += effectiveRuns;
+          ms.recentBalls.push(effectiveRuns === 0 ? "•" : String(effectiveRuns));
+
+          if (effectiveRuns === 0 && this.matchCfg.noDotsAllowed) {
+            this.spawnFloatingText("DOT BALL — FAILED!", this.width * 0.5, this.height * 0.44, "#EF4444", 26);
+            setTimeout(() => {
+              if (this.screen === "MATCH" && this.matchCfg && this.matchCfg.noDotsAllowed) {
+                this.finishMatch(false);
+              }
+            }, 650);
+          }
+        }
+
+        if (ms.recentBalls.length > 6) ms.recentBalls.shift();
+        this.spawnFloatingText(label, this.width * 0.5, this.height * 0.52, color, 28);
+
+        ms.phaseTimer = 1.25;
+      }
+
+      resolveMissedDelivery() {
+        const ms = this.matchState;
+        ms.phase = "DEAD";
+        ms.ballsBowled++;
+
+        const hitStumps = Math.abs(ms.ballX) < 0.14 && ms.ballZ < 24;
+        if (hitStumps) {
+          ms.wickets++;
+          ms.recentBalls.push("W");
+          this.sound.playWicket();
+          this.triggerShake(11, 0.35);
+          this.spawnBurst(this.width * 0.5, this.height * 0.72, "#EF4444", 24);
+          this.spawnFloatingText("CLEAN BOWLED!", this.width * 0.5, this.height * 0.52, "#EF4444", 30);
+        } else {
+          ms.recentBalls.push("•");
+          if (this.matchCfg.noDotsAllowed) {
+            this.spawnFloatingText("DOT BALL — FAILED!", this.width * 0.5, this.height * 0.52, "#EF4444", 28);
+            setTimeout(() => {
+              if (this.screen === "MATCH" && this.matchCfg && this.matchCfg.noDotsAllowed) {
+                this.finishMatch(false);
+              }
+            }, 650);
+          } else {
+            this.spawnFloatingText("DOT BALL", this.width * 0.5, this.height * 0.54, "#94A3B8", 22);
+          }
+        }
+
+        if (ms.recentBalls.length > 6) ms.recentBalls.shift();
+        ms.phaseTimer = 1.1;
+      }
+
+      finishMatch(didWin) {
+        const cfg = this.matchCfg;
+        const ms = this.matchState;
+
+        if (didWin) {
+          this.sound.playVictoryFanfare();
+          this.spawnBurst(this.width * 0.5, this.height * 0.4, "#FACC15", 45);
+        } else {
+          this.sound.playWicket();
+        }
+
+        if (cfg.mode === "CAMPAIGN") {
+          const starsEarned = didWin ? this.campaign.completeLevel(cfg.levelIdx, cfg.wicketsMax - ms.wickets) : 0;
+          this.lastResultData = {
+            mode: "CAMPAIGN",
+            didWin,
+            title: didWin ? "LEVEL CLEARED!" : "CHASE FAILED",
+            subtitle: cfg.roundName,
+            scoreSummary: `${ms.runs}/${ms.wickets} in ${Math.floor(ms.ballsBowled / 6)}.${ms.ballsBowled % 6} Overs (Target: ${cfg.target})`,
+            starsEarned,
+            levelIdx: cfg.levelIdx
+          };
+          this.screen = "MATCH_RESULT";
+        } else if (cfg.mode === "TOURNAMENT") {
+          const status = this.tourney.reportMatchResult(didWin);
+          this.lastResultData = {
+            mode: "TOURNAMENT",
+            didWin,
+            tourneyStatus: status,
+            title: status === "CHAMPION" ? "TOURNAMENT CHAMPIONS!" : status === "ADVANCE" ? "VICTORY! ADVANCE TO NEXT ROUND" : "KNOCKED OUT!",
+            subtitle: cfg.roundName,
+            scoreSummary: `${ms.runs}/${ms.wickets} in ${Math.floor(ms.ballsBowled / 6)}.${ms.ballsBowled % 6} Overs (Target: ${cfg.target})`,
+            playerTeam: cfg.playerTeam
+          };
+          this.screen = "MATCH_RESULT";
+        } else if (cfg.mode === "QUICK_PLAY") {
+          this.lastResultData = {
+            mode: "QUICK_PLAY",
+            didWin,
+            title: didWin ? `${cfg.playerTeam.name} WIN!` : `${cfg.opponentTeam.name} WIN!`,
+            subtitle: `QUICK PLAY • ${cfg.overs} OVERS`,
+            scoreSummary: `${ms.runs}/${ms.wickets} in ${Math.floor(ms.ballsBowled / 6)}.${ms.ballsBowled % 6} Overs (Target: ${cfg.target})`
+          };
+          this.screen = "MATCH_RESULT";
+        } else if (cfg.mode === "CHALLENGE") {
+          if (didWin) {
+            this.challenges.markCompleted(cfg.challengeIdx);
+          }
+          this.lastResultData = {
+            mode: "CHALLENGE",
+            didWin,
+            challengeIdx: cfg.challengeIdx,
+            title: didWin ? "MISSION ACCOMPLISHED!" : "MISSION FAILED!",
+            subtitle: cfg.roundName,
+            scoreSummary: `${ms.runs}/${ms.wickets} in ${ms.ballsBowled}/${ms.totalBalls} Balls (Target: ${cfg.target})`
+          };
+          this.screen = "MATCH_RESULT";
+        }
+      }
+
+      // --------------------------------------------------------------------------
+      // UPDATE LOOP
+      // --------------------------------------------------------------------------
+      update(dt) {
+        if (this.screen === "INTRO") {
+          this.introTimer += dt;
+          if (this.introTimer >= this.introDuration) {
+            this.screen = "MENU";
+          }
+        }
+
+        for (let i = this.particles.length - 1; i >= 0; i--) {
+          const p = this.particles[i];
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.vy += 320 * dt;
+          p.life -= dt;
+          if (p.life <= 0) this.particles.splice(i, 1);
+        }
+
+        for (let i = this.floatingTexts.length - 1; i >= 0; i--) {
+          const ft = this.floatingTexts[i];
+          ft.y -= 36 * dt;
+          ft.life -= dt;
+          if (ft.life <= 0) this.floatingTexts.splice(i, 1);
+        }
+
+        if (this.shakeTime > 0) {
+          this.shakeTime -= dt;
+        }
+
+        if (this.screen === "MATCH" && this.matchState) {
+          this.updateMatch(dt);
+        }
+      }
+
+      updateMatch(dt) {
+        const ms = this.matchState;
+        const cfg = this.matchCfg;
+
+        if (ms.isSwinging) {
+          ms.swingProgress = Math.min(1, ms.swingProgress + dt * 5.2);
+        }
+
+        if (ms.phase === "READY") {
+          ms.phaseTimer -= dt;
+          if (ms.phaseTimer <= 0) {
+            this.prepareNextDelivery();
+          }
+        } else if (ms.phase === "RUNUP") {
+          ms.bowlerY += dt * 0.45;
+          ms.phaseTimer -= dt;
+          if (ms.phaseTimer <= 0) {
+            ms.phase = "BOWLING";
+            ms.ballY = 0.04;
+            ms.ballVy = 0.88 * cfg.aiSpeed;
+          }
+        } else if (ms.phase === "BOWLING") {
+          ms.ballY += ms.ballVy * dt;
+
+          if (!ms.hasBounced) {
+            ms.ballX += ms.swingForce * dt * 0.45;
+            const prog = ms.ballY / ms.bounceY;
+            ms.ballZ = Math.max(2, 34 * (1 - prog * prog));
+
+            if (ms.ballY >= ms.bounceY) {
+              ms.hasBounced = true;
+              this.sound.playNoiseTick(0.08, 0.04);
+            }
+          } else {
+            ms.ballX += ms.spinForce * dt * 0.65;
+            const afterProg = (ms.ballY - ms.bounceY) / (1.0 - ms.bounceY);
+            ms.ballZ = Math.sin(Math.min(1, afterProg) * Math.PI) * (ms.deliveryType === "YORKER" ? 6 : 18);
+          }
+
+          if (ms.ballY >= 1.06) {
+            this.resolveMissedDelivery();
+          }
+        } else if (ms.phase === "HIT") {
+          ms.ballX += ms.ballVx * dt;
+          ms.ballY += ms.ballVy * dt;
+          ms.ballZ = Math.max(2, ms.ballZ + ms.ballVz * dt);
+          ms.ballVz -= 340 * dt;
+
+          ms.phaseTimer -= dt;
+          if (ms.phaseTimer <= 0) {
+            ms.phase = "READY";
+            ms.phaseTimer = 0.35;
+          }
+        } else if (ms.phase === "DEAD") {
+          ms.phaseTimer -= dt;
+          if (ms.phaseTimer <= 0) {
+            ms.phase = "READY";
+            ms.phaseTimer = 0.35;
+          }
+        }
+      }
+
+      triggerShake(mag, dur) {
+        this.shakeMagnitude = mag;
+        this.shakeTime = dur;
+      }
+
+      spawnBurst(x, y, color, count) {
+        for (let i = 0; i < count; i++) {
+          const ang = Math.random() * Math.PI * 2;
+          const spd = 70 + Math.random() * 220;
+          this.particles.push({
+            x, y,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd - 80,
+            color,
+            size: 3 + Math.random() * 4,
+            life: 0.45 + Math.random() * 0.45
+          });
+        }
+      }
+
+      spawnFloatingText(text, x, y, color, size = 24) {
+        this.floatingTexts.push({
+          text, x, y, color, size,
+          life: 1.15,
+          maxLife: 1.15
+        });
+      }
+
+      // --------------------------------------------------------------------------
+      // RENDER PIPELINE
+      // --------------------------------------------------------------------------
+      render() {
+        const ctx = this.ctx;
+        this.hitboxes = [];
+
+        ctx.save();
+        if (this.shakeTime > 0) {
+          const sx = (Math.random() - 0.5) * this.shakeMagnitude;
+          const sy = (Math.random() - 0.5) * this.shakeMagnitude;
+          ctx.translate(sx, sy);
+        }
+
+        ctx.fillStyle = "#060609";
+        ctx.fillRect(0, 0, this.width, this.height);
+
+        if (this.screen === "INTRO") {
+          this.renderIntroSplash(ctx);
+        } else if (this.screen === "MENU") {
+          this.renderMainMenu(ctx);
+        } else if (this.screen === "CAMPAIGN_SELECT") {
+          this.renderCampaignSelect(ctx);
+        } else if (this.screen === "TEAM_SELECT") {
+          this.renderTeamSelect(ctx);
+        } else if (this.screen === "TOURNEY_BRACKET") {
+          this.renderTourneyBracket(ctx);
+        } else if (this.screen === "QUICK_PLAY") {
+          this.renderQuickPlaySetup(ctx);
+        } else if (this.screen === "CHALLENGE_SELECT") {
+          this.renderChallengeSelect(ctx);
+        } else if (this.screen === "MATCH") {
+          this.renderMatch(ctx);
+        } else if (this.screen === "MATCH_RESULT") {
+          this.renderMatchResult(ctx);
+        }
+
+        this.renderEffects(ctx);
+
+        ctx.restore();
+      }
+
+      // --------------------------------------------------------------------------
+      // SCREEN 0: 5-SECOND ESPORTZIGNAL (eSZ) STUDIO INTRO SPLASH
+      // --------------------------------------------------------------------------
+      drawESZEmblem(ctx, cx, cy, scale, glowAlpha = 1.0) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.scale(scale, scale);
+
+        // Thin Outer Orbital Ring with Node Dots
+        ctx.strokeStyle = `rgba(218, 212, 224, ${0.48 * glowAlpha})`;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, 74, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.fillStyle = "#A855F7";
+        ctx.beginPath();
+        ctx.arc(-74, 0, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "#E2DCD2";
+        ctx.beginPath();
+        ctx.arc(0, -74, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Glowing Electric Violet Crescent Swoosh (Upper-Right Sweep)
+        const violetGrad = ctx.createLinearGradient(0, -68, 92, 48);
+        violetGrad.addColorStop(0, "#F3E8FF");
+        violetGrad.addColorStop(0.45, "#9333EA");
+        violetGrad.addColorStop(1, "#581C87");
+
+        ctx.save();
+        ctx.shadowColor = "#A855F7";
+        ctx.shadowBlur = 20 * glowAlpha;
+        ctx.fillStyle = violetGrad;
+        ctx.beginPath();
+        ctx.moveTo(4, -52);
+        ctx.bezierCurveTo(72, -70, 112, -22, 70, 24);
+        ctx.bezierCurveTo(52, 42, 26, 50, 8, 54);
+        ctx.bezierCurveTo(34, 40, 58, 22, 68, -2);
+        ctx.bezierCurveTo(76, -24, 50, -48, 4, -52);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+
+        // Brushed Metallic Silver/Stone Gradient for Interlocking "eSZ"
+        const silverGrad = ctx.createLinearGradient(-80, -65, 80, 65);
+        silverGrad.addColorStop(0, "#F8FAFC");
+        silverGrad.addColorStop(0.32, "#DDD6CB");
+        silverGrad.addColorStop(0.68, "#A39A8E");
+        silverGrad.addColorStop(1, "#F1F5F9");
+
+        ctx.save();
+        ctx.shadowColor = "rgba(168, 85, 247, 0.42)";
+        ctx.shadowBlur = 12;
+        ctx.fillStyle = silverGrad;
+
+        // Top & Bottom Sharp Vertical Star Spires
+        ctx.beginPath();
+        ctx.moveTo(0, -108);
+        ctx.quadraticCurveTo(3, -36, 15, -22);
+        ctx.lineTo(-15, -22);
+        ctx.quadraticCurveTo(-3, -36, 0, -108);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.moveTo(0, 108);
+        ctx.quadraticCurveTo(3, 38, 13, 24);
+        ctx.lineTo(-13, 24);
+        ctx.quadraticCurveTo(-3, 38, 0, 108);
+        ctx.closePath();
+        ctx.fill();
+
+        // Lower-Left Sweeping Crescent Blade ("e" cradle)
+        ctx.beginPath();
+        ctx.moveTo(-102, 22);
+        ctx.bezierCurveTo(-84, 70, -22, 66, 14, 16);
+        ctx.lineTo(-2, 12);
+        ctx.bezierCurveTo(-30, 44, -70, 44, -86, 16);
+        ctx.closePath();
+        ctx.fill();
+
+        // Stylized 'e' Loop on Left
+        ctx.beginPath();
+        ctx.ellipse(-36, 4, 24, 16, -0.15, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#08070d";
+        ctx.beginPath();
+        ctx.ellipse(-35, 1, 13, 6.5, -0.15, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = silverGrad;
+        ctx.fillRect(-52, 2, 34, 4.5);
+
+        // Bold Stylized 'Z' Intersecting Right-Center
+        ctx.beginPath();
+        ctx.moveTo(-4, -28);
+        ctx.lineTo(68, -28);
+        ctx.lineTo(14, 24);
+        ctx.lineTo(76, 24);
+        ctx.quadraticCurveTo(94, 34, 108, 56);
+        ctx.quadraticCurveTo(80, 38, 58, 36);
+        ctx.lineTo(-14, 36);
+        ctx.lineTo(38, -16);
+        ctx.lineTo(-4, -16);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+
+        // Twin Violet Four-Point Sparkle Stars
+        const drawFourPointStar = (sx, sy, r) => {
+          ctx.save();
+          ctx.translate(sx, sy);
+          ctx.fillStyle = "#C084FC";
+          ctx.shadowColor = "#A855F7";
+          ctx.shadowBlur = 12;
+          ctx.beginPath();
+          ctx.moveTo(0, -r);
+          ctx.quadraticCurveTo(0, 0, r, 0);
+          ctx.quadraticCurveTo(0, 0, 0, r);
+          ctx.quadraticCurveTo(0, 0, -r, 0);
+          ctx.quadraticCurveTo(0, 0, 0, -r);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        };
+
+        drawFourPointStar(-6, -16, 8);
+        drawFourPointStar(12, -2, 10.5);
+
+        ctx.restore();
+      }
+
+      drawCategoryIcon(ctx, type, cx, cy, color) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.strokeStyle = color;
+        ctx.fillStyle = color;
+        ctx.lineWidth = 1.6;
+
+        if (type === "GAMING") {
+          // Gamepad outline
+          this.roundRect(ctx, -13, -7, 26, 14, 5, false, true);
+          ctx.beginPath();
+          ctx.moveTo(-7, -2); ctx.lineTo(-7, 2);
+          ctx.moveTo(-9, 0); ctx.lineTo(-5, 0);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(6, -1.5, 1.3, 0, Math.PI * 2);
+          ctx.arc(9, 1.5, 1.3, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (type === "AI") {
+          // Microchip outline
+          ctx.strokeRect(-8, -8, 16, 16);
+          ctx.strokeRect(-4, -4, 8, 8);
+          for (let i = -4; i <= 4; i += 4) {
+            ctx.beginPath();
+            ctx.moveTo(i, -12); ctx.lineTo(i, -8);
+            ctx.moveTo(i, 8); ctx.lineTo(i, 12);
+            ctx.moveTo(-12, i); ctx.lineTo(-8, i);
+            ctx.moveTo(8, i); ctx.lineTo(12, i);
+            ctx.stroke();
+          }
+        } else if (type === "CODE") {
+          // </> brackets
+          ctx.beginPath();
+          ctx.moveTo(-6, -5); ctx.lineTo(-11, 0); ctx.lineTo(-6, 5);
+          ctx.moveTo(6, -5); ctx.lineTo(11, 0); ctx.lineTo(6, 5);
+          ctx.moveTo(2, -6); ctx.lineTo(-2, 6);
+          ctx.stroke();
+        } else if (type === "PLAY") {
+          // Triangle play symbol
+          ctx.beginPath();
+          ctx.moveTo(-5, -7);
+          ctx.lineTo(8, 0);
+          ctx.lineTo(-5, 7);
+          ctx.closePath();
+          ctx.stroke();
+        } else if (type === "MUSIC") {
+          // Eighth note
+          ctx.beginPath();
+          ctx.arc(-4, 5, 3, 0, Math.PI * 2);
+          ctx.arc(5, 3, 3, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.beginPath();
+          ctx.moveTo(-1, 5); ctx.lineTo(-1, -6); ctx.lineTo(8, -8); ctx.lineTo(8, 3);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      renderIntroSplash(ctx) {
+        const w = this.width;
+        const h = this.height;
+        const isMobile = w < 640;
+        const t = this.introTimer;
+
+        // Smooth fade-in (0 -> 0.8s) and fade-out (4.2s -> 5.0s)
+        let alpha = 1.0;
+        if (t < 0.8) alpha = t / 0.8;
+        else if (t > 4.2) alpha = Math.max(0, 1 - (t - 4.2) / 0.8);
+
+        // Deep Obsidian / Carbon-Black Studio Backdrop
+        const bgGrad = ctx.createRadialGradient(w * 0.5, h * 0.42, 20, w * 0.5, h * 0.42, Math.max(w, h) * 0.78);
+        bgGrad.addColorStop(0, "#171122");
+        bgGrad.addColorStop(0.55, "#0a080f");
+        bgGrad.addColorStop(1, "#040306");
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(0, 0, w, h);
+
+        // Subtle Violet Oval Border Frame matching full brand banner
+        ctx.save();
+        ctx.globalAlpha = alpha * 0.52;
+        ctx.strokeStyle = "#9333EA";
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.ellipse(w * 0.5, h * 0.5, w * 0.485, h * 0.475, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
+        ctx.save();
+        ctx.globalAlpha = alpha;
+
+        // Animated eSZ Emblem
+        const shimmer = 0.85 + Math.sin(t * 4.2) * 0.15;
+        const emblemScale = (isMobile ? Math.min(0.82, w / 430) : 1.05) * (0.93 + Math.min(0.07, t * 0.035));
+        const emblemY = h * 0.31;
+        this.drawESZEmblem(ctx, w * 0.5, emblemY, emblemScale, shimmer);
+
+        // "eSportZignal" Editorial Serif/Display Wordmark with Violet 'Z'
+        const brandSize = isMobile ? Math.min(36, w * 0.095) : 54;
+        const wordY = emblemY + (isMobile ? 102 : 128);
+        ctx.font = `700 ${brandSize}px 'Cinzel', 'Chakra Petch', serif`;
+        ctx.textBaseline = "alphabetic";
+
+        const part1 = "eSport";
+        const part2 = "Z";
+        const part3 = "ignal";
+        const w1 = ctx.measureText(part1).width;
+        const w2 = ctx.measureText(part2).width;
+        const w3 = ctx.measureText(part3).width;
+        const totalW = w1 + w2 + w3;
+        const startX = w * 0.5 - totalW * 0.5;
+
+        ctx.textAlign = "left";
+        ctx.fillStyle = "#E2DCD2";
+        ctx.fillText(part1, startX, wordY);
+
+        ctx.save();
+        ctx.shadowColor = "#A855F7";
+        ctx.shadowBlur = 18 * shimmer;
+        ctx.fillStyle = "#9333EA";
+        ctx.fillText(part2, startX + w1, wordY);
+        ctx.restore();
+
+        ctx.fillStyle = "#E2DCD2";
+        ctx.fillText(part3, startX + w1 + w2, wordY);
+
+        // Glowing Violet Horizon Arc underneath Wordmark
+        const arcW = Math.min(totalW * 0.76, w * 0.68);
+        ctx.strokeStyle = "#A855F7";
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(w * 0.5 - arcW * 0.5, wordY + 14);
+        ctx.quadraticCurveTo(w * 0.5, wordY + 4, w * 0.5 + arcW * 0.5, wordY + 14);
+        ctx.stroke();
+
+        // Tagline with Horizontal Divider Lines: CREATE . PLAY . INNOVATE.
+        const tagY = wordY + 38;
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#D6D3D1";
+        ctx.font = `600 ${isMobile ? 10.5 : 13}px 'Cinzel', 'Inter', serif`;
+        ctx.fillText("C R E A T E .   P L A Y .   I N N O V A T E .", w * 0.5, tagY);
+
+        // 5 Category Pillars with Icons & Vertical Dividers
+        const pillars = [
+          { icon: "GAMING", label: "GAMING" },
+          { icon: "AI",     label: "AI CREATIONS" },
+          { icon: "CODE",   label: "VIBE CODING" },
+          { icon: "PLAY",   label: "ENTERTAINMENT" },
+          { icon: "MUSIC",  label: "MUSIC" }
+        ];
+        const pillarIconY = tagY + (isMobile ? 28 : 34);
+        const pillarTextY = pillarIconY + (isMobile ? 20 : 24);
+        const spanW = Math.min(640, w * 0.88);
+        const stepW = spanW / (pillars.length - 1);
+
+        pillars.forEach((item, idx) => {
+          const px = w * 0.5 - spanW * 0.5 + stepW * idx;
+          const isHighlight = idx === 0;
+          const col = isHighlight ? "#E2DCD2" : "#A8A29E";
+
+          this.drawCategoryIcon(ctx, item.icon, px, pillarIconY, isHighlight ? "#C084FC" : "#D6D3D1");
+
+          ctx.fillStyle = col;
+          ctx.font = `600 ${isMobile ? 8 : 10.5}px 'Cinzel', 'Inter', serif`;
+          ctx.fillText(item.label, px, pillarTextY);
+
+          // Vertical purple divider between pillars
+          if (idx < pillars.length - 1) {
+            const divX = px + stepW * 0.5;
+            ctx.strokeStyle = "rgba(147, 51, 234, 0.45)";
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(divX, pillarIconY - 10);
+            ctx.lineTo(divX, pillarTextY + 4);
+            ctx.stroke();
+          }
+        });
+
+        // Studio Credit at Bottom: "CREATED BY DOS"
+        const creditY = h - (isMobile ? 42 : 48);
+        ctx.fillStyle = "rgba(168, 162, 158, 0.8)";
+        ctx.font = "600 10.5px 'Inter', sans-serif";
+        ctx.fillText("POWERED BY ESPORTZIGNAL", w * 0.5, creditY - 19);
+
+        ctx.fillStyle = "#F8FAFC";
+        ctx.font = `700 ${isMobile ? 15 : 18}px 'Chakra Petch', sans-serif`;
+        ctx.fillText("CREATED BY DOS", w * 0.5, creditY);
+
+        // Subtle Progress Bar at Bottom Edge
+        const prog = Math.min(1, t / this.introDuration);
+        ctx.fillStyle = "rgba(255,255,255,0.1)";
+        ctx.fillRect(w * 0.28, h - 16, w * 0.44, 3);
+        ctx.fillStyle = "#A855F7";
+        ctx.fillRect(w * 0.28, h - 16, w * 0.44 * prog, 3);
+
+        ctx.restore();
+
+        // Allow tap-to-skip after 0.8s
+        if (t > 0.8) {
+          ctx.textAlign = "right";
+          ctx.fillStyle = "rgba(203, 213, 225, 0.65)";
+          ctx.font = "600 11px 'Inter', sans-serif";
+          ctx.fillText("TAP TO SKIP ▶", w - 18, h - 14);
+          this.registerHitbox(0, 0, w, h, () => {
+            this.screen = "MENU";
+          });
+        }
+      }
+
+      // --------------------------------------------------------------------------
+      // SCREEN 1: MAIN MENU (4 GAME MODES + STUDIO REPLAY BADGE)
+      // --------------------------------------------------------------------------
+      renderMainMenu(ctx) {
+        const w = this.width;
+        const h = this.height;
+        const isMobile = w < 640;
+
+        // Stadium Grass Radial Backdrop
+        const grad = ctx.createRadialGradient(w * 0.5, h * 0.55, 30, w * 0.5, h * 0.55, Math.max(w, h) * 0.7);
+        grad.addColorStop(0, "#15803d");
+        grad.addColorStop(0.55, "#14532d");
+        grad.addColorStop(1, "#051910");
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, w, h);
+
+        // Animated Stadium Floodlight Beams
+        const pulse = 0.08 + Math.sin(performance.now() * 0.002) * 0.03;
+        ctx.fillStyle = `rgba(255, 255, 230, ${pulse})`;
+        ctx.beginPath();
+        ctx.moveTo(w * 0.1, 0);
+        ctx.lineTo(w * 0.45, h * 0.65);
+        ctx.lineTo(w * 0.0, h * 0.65);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.moveTo(w * 0.9, 0);
+        ctx.lineTo(w * 1.0, h * 0.65);
+        ctx.lineTo(w * 0.55, h * 0.65);
+        ctx.closePath();
+        ctx.fill();
+
+        // Top-Left Studio Badge (Replay Intro on Click)
+        this.drawSmallButton(ctx, 16, 16, 112, 38, "rgba(15, 11, 26, 0.88)", "eSZ • INTRO", () => {
+          this.introTimer = 0;
+          this.screen = "INTRO";
+        });
+
+        // Top-Right Sound Toggle
+        this.drawMuteButton(ctx, w - 58, 16, 42);
+
+        // Title Banner
+        const titleSize = isMobile ? Math.min(34, w * 0.088) : 52;
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#FACC15";
+        ctx.font = `italic 700 ${titleSize}px 'Chakra Petch', sans-serif`;
+        ctx.shadowColor = "rgba(0,0,0,0.65)";
+        ctx.shadowBlur = 12;
+        ctx.fillText("SUPER CRICKET", w * 0.5, h * 0.17);
+
+        ctx.fillStyle = "#FFFFFF";
+        ctx.font = `700 ${Math.round(titleSize * 0.50)}px 'Chakra Petch', sans-serif`;
+        ctx.fillText("ARCADE CHAMPIONSHIP", w * 0.5, h * 0.17 + titleSize * 0.68);
+        ctx.shadowBlur = 0;
+
+        // Central Pitch Emblem
+        const emblemR = Math.min(w, h) * 0.082;
+        const emblemY = h * 0.34;
+        ctx.fillStyle = "#d97706";
+        ctx.beginPath();
+        ctx.arc(w * 0.5, emblemY, emblemR, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#FDE047";
+        ctx.lineWidth = 3.5;
+        ctx.stroke();
+
+        // Cricket Ball Seam Graphic inside Emblem
+        ctx.fillStyle = "#DC2626";
+        ctx.beginPath();
+        ctx.arc(w * 0.5, emblemY, emblemR * 0.72, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#FFFFFF";
+        ctx.setLineDash([5, 4]);
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(w * 0.5, emblemY, emblemR * 0.52, -0.8, 0.8);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // 2x2 Responsive Mode Grid (4 Modes)
+        const cols = isMobile ? 1 : 2;
+        const gap = isMobile ? 10 : 16;
+        const gridW = isMobile ? Math.min(340, w * 0.88) : Math.min(720, w * 0.86);
+        const btnW = (gridW - gap * (cols - 1)) / cols;
+        const btnH = isMobile ? 58 : 72;
+        const startX = w * 0.5 - gridW * 0.5;
+        const startY = h * 0.45;
+
+        const totalStars = this.campaign.getTotalStars();
+        const tourneySub = this.tourney.state.active
+          ? `RESUME: ${ROUND_CONFIGS[this.tourney.state.round].title} • CUPS: ${this.tourney.state.trophies}`
+          : `8-TEAM KNOCKOUT CUP • CUPS: ${this.tourney.state.trophies}`;
+        const completedChallenges = this.challenges.getCompletedCount();
+
+        const modeCards = [
+          {
+            bg: "#0284C7", border: "#38BDF8",
+            title: "50-LEVEL CAMPAIGN",
+            sub: `STARS EARNED: ${totalStars} / 150 ★`,
+            action: () => { this.screen = "CAMPAIGN_SELECT"; }
+          },
+          {
+            bg: "#D97706", border: "#FACC15",
+            title: "KNOCKOUT TOURNAMENT",
+            sub: tourneySub,
+            action: () => {
+              this.screen = this.tourney.state.active ? "TOURNEY_BRACKET" : "TEAM_SELECT";
+            }
+          },
+          {
+            bg: "#16A34A", border: "#4ADE80",
+            title: "QUICK PLAY MATCH",
+            sub: "CUSTOM OVERS • PICK TEAMS & DIFFICULTY",
+            action: () => { this.screen = "QUICK_PLAY"; }
+          },
+          {
+            bg: "#7C3AED", border: "#C084FC",
+            title: "CHALLENGE TASKS",
+            sub: `SCENARIO MISSIONS: ${completedChallenges} / ${CHALLENGE_TASKS.length} DONE`,
+            action: () => { this.screen = "CHALLENGE_SELECT"; }
+          }
+        ];
+
+        modeCards.forEach((card, idx) => {
+          const r = Math.floor(idx / cols);
+          const c = idx % cols;
+          const bx = startX + c * (btnW + gap);
+          const by = startY + r * (btnH + gap);
+          this.drawCardButton(ctx, bx, by, btnW, btnH, card.bg, card.border, card.title, card.sub, card.action);
+        });
+
+        // Footer Studio Attribution
+        ctx.fillStyle = "#E2DCD2";
+        ctx.font = "700 12px 'Chakra Petch', sans-serif";
+        ctx.fillText("eSportZignal  •  CREATED BY DOS", w * 0.5, h - 16);
+      }
+
+      // --------------------------------------------------------------------------
+      // SCREEN 2: 50-LEVEL CAMPAIGN SELECTOR
+      // --------------------------------------------------------------------------
+      renderCampaignSelect(ctx) {
+        const w = this.width;
+        const h = this.height;
+        const isMobile = w < 640;
+
+        this.drawBackButton(ctx, 16, 16, () => { this.screen = "MENU"; });
+        this.drawMuteButton(ctx, w - 58, 16, 42);
+
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#38BDF8";
+        ctx.font = `700 ${isMobile ? 22 : 30}px 'Chakra Petch', sans-serif`;
+        ctx.fillText("50-LEVEL CAMPAIGN", w * 0.5, 42);
+
+        ctx.fillStyle = "#FACC15";
+        ctx.font = "600 14px 'Inter', sans-serif";
+        ctx.fillText(`TOTAL STARS: ${this.campaign.getTotalStars()} / 150 ★`, w * 0.5, 64);
+
+        const cols = isMobile ? 2 : 5;
+        const rows = isMobile ? 5 : 2;
+        const padX = isMobile ? 20 : w * 0.08;
+        const topY = 86;
+        const bottomY = h - 76;
+        const gridW = w - padX * 2;
+        const gridH = bottomY - topY;
+        const gap = 12;
+        const cellW = (gridW - gap * (cols - 1)) / cols;
+        const cellH = (gridH - gap * (rows - 1)) / rows;
+
+        const startIdx = this.campaign.page * 10;
+        for (let i = 0; i < 10; i++) {
+          const lvlIdx = startIdx + i;
+          const r = Math.floor(i / cols);
+          const c = i % cols;
+          const cx = padX + c * (cellW + gap);
+          const cy = topY + r * (cellH + gap);
+
+          const unlocked = this.campaign.isUnlocked(lvlIdx);
+          const stars = this.campaign.stars[lvlIdx];
+          const cfg = this.campaign.getLevelConfig(lvlIdx);
+
+          ctx.fillStyle = unlocked ? (stars > 0 ? "#0f3d2e" : "#1e293b") : "#0f172a";
+          this.roundRect(ctx, cx, cy, cellW, cellH, 12, true, false);
+          ctx.strokeStyle = unlocked ? (stars > 0 ? "#4ADE80" : "#38BDF8") : "#334155";
+          ctx.lineWidth = 2;
+          this.roundRect(ctx, cx, cy, cellW, cellH, 12, false, true);
+
+          ctx.textAlign = "center";
+          ctx.fillStyle = unlocked ? "#FFFFFF" : "#64748B";
+          ctx.font = `700 ${isMobile ? 16 : 20}px 'Chakra Petch', sans-serif`;
+          ctx.fillText(`LVL ${lvlIdx + 1}`, cx + cellW * 0.5, cy + cellH * 0.36);
+
+          ctx.font = "600 11px 'Inter', sans-serif";
+          ctx.fillStyle = unlocked ? "#94A3B8" : "#475569";
+          ctx.fillText(unlocked ? `TARGET ${cfg.target} (${cfg.overs} OV)` : "LOCKED", cx + cellW * 0.5, cy + cellH * 0.58);
+
+          const starStr = `${stars >= 1 ? "★" : "☆"}${stars >= 2 ? "★" : "☆"}${stars >= 3 ? "★" : "☆"}`;
+          ctx.fillStyle = stars > 0 ? "#FACC15" : "#475569";
+          ctx.font = "700 16px sans-serif";
+          ctx.fillText(starStr, cx + cellW * 0.5, cy + cellH * 0.84);
+
+          if (unlocked) {
+            this.registerHitbox(cx, cy, cellW, cellH, () => {
+              this.startMatch(cfg);
+            });
+          }
+        }
+
+        const navW = 110;
+        const navH = 42;
+        const navY = h - 58;
+
+        if (this.campaign.page > 0) {
+          this.drawSmallButton(ctx, w * 0.5 - navW - 55, navY, navW, navH, "#1e293b", "◀ PREV", () => {
+            this.campaign.page--;
+          });
+        }
+
+        ctx.fillStyle = "#FFFFFF";
+        ctx.font = "700 15px 'Chakra Petch', sans-serif";
+        ctx.fillText(`PAGE ${this.campaign.page + 1} / 5`, w * 0.5, navY + 26);
+
+        if (this.campaign.page < 4) {
+          this.drawSmallButton(ctx, w * 0.5 + 55, navY, navW, navH, "#1e293b", "NEXT ▶", () => {
+            this.campaign.page++;
+          });
+        }
+      }
+
+      // --------------------------------------------------------------------------
+      // SCREEN 3: FRANCHISE TEAM SELECTION (FOR TOURNAMENT)
+      // --------------------------------------------------------------------------
+      renderTeamSelect(ctx) {
+        const w = this.width;
+        const h = this.height;
+        const isMobile = w < 640;
+
+        this.drawBackButton(ctx, 16, 16, () => { this.screen = "MENU"; });
+        this.drawMuteButton(ctx, w - 58, 16, 42);
+
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#FACC15";
+        ctx.font = `700 ${isMobile ? 22 : 30}px 'Chakra Petch', sans-serif`;
+        ctx.fillText("SELECT YOUR FRANCHISE", w * 0.5, 42);
+
+        ctx.fillStyle = "#94A3B8";
+        ctx.font = "600 13px 'Inter', sans-serif";
+        ctx.fillText("CHOOSE A TEAM TO ENTER THE 8-TEAM KNOCKOUT CUP", w * 0.5, 64);
+
+        const cols = isMobile ? 2 : 4;
+        const rows = isMobile ? 4 : 2;
+        const padX = isMobile ? 20 : w * 0.08;
+        const topY = 84;
+        const bottomY = h - 84;
+        const gap = 14;
+        const cellW = (w - padX * 2 - gap * (cols - 1)) / cols;
+        const cellH = (bottomY - topY - gap * (rows - 1)) / rows;
+
+        TEAMS.forEach((team, idx) => {
+          const r = Math.floor(idx / cols);
+          const c = idx % cols;
+          const cx = padX + c * (cellW + gap);
+          const cy = topY + r * (cellH + gap);
+          const isSelected = this.selectedTeamId === team.id;
+
+          ctx.fillStyle = isSelected ? "#1e293b" : "#0f172a";
+          this.roundRect(ctx, cx, cy, cellW, cellH, 14, true, false);
+          ctx.strokeStyle = isSelected ? "#FACC15" : "#334155";
+          ctx.lineWidth = isSelected ? 3.5 : 1.5;
+          this.roundRect(ctx, cx, cy, cellW, cellH, 14, false, true);
+
+          const swatchR = Math.min(cellW, cellH) * 0.22;
+          const sx = cx + cellW * 0.5;
+          const sy = cy + cellH * 0.4;
+
+          ctx.fillStyle = team.primary;
+          ctx.beginPath();
+          ctx.arc(sx, sy, swatchR, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.strokeStyle = team.secondary;
+          ctx.lineWidth = 4;
+          ctx.stroke();
+
+          ctx.fillStyle = "#FFFFFF";
+          ctx.font = "700 13px 'Chakra Petch', sans-serif";
+          ctx.fillText(team.short, sx, sy + 5);
+
+          ctx.fillStyle = isSelected ? "#FACC15" : "#E2E8F0";
+          ctx.font = `700 ${isMobile ? 14 : 16}px 'Chakra Petch', sans-serif`;
+          ctx.fillText(team.name, sx, cy + cellH * 0.82);
+
+          this.registerHitbox(cx, cy, cellW, cellH, () => {
+            this.selectedTeamId = team.id;
+          });
+        });
+
+        const startW = Math.min(300, w * 0.8);
+        this.drawCardButton(
+          ctx,
+          w * 0.5 - startW * 0.5,
+          h - 70,
+          startW,
+          54,
+          "#16A34A",
+          "#4ADE80",
+          "ENTER TOURNAMENT",
+          "",
+          () => {
+            this.tourney.startNewTournament(this.selectedTeamId);
+            this.screen = "TOURNEY_BRACKET";
+          }
+        );
+      }
+
+      // --------------------------------------------------------------------------
+      // SCREEN 4: 8-TEAM KNOCKOUT BRACKET
+      // --------------------------------------------------------------------------
+      renderTourneyBracket(ctx) {
+        const w = this.width;
+        const h = this.height;
+        const isMobile = w < 700;
+        const st = this.tourney.state;
+
+        this.drawBackButton(ctx, 16, 16, () => { this.screen = "MENU"; });
+        this.drawMuteButton(ctx, w - 58, 16, 42);
+
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#FACC15";
+        ctx.font = `700 ${isMobile ? 20 : 28}px 'Chakra Petch', sans-serif`;
+        ctx.fillText("KNOCKOUT CUP BRACKET", w * 0.5, 40);
+
+        const roundTitle = ROUND_CONFIGS[st.round].title;
+        ctx.fillStyle = "#38BDF8";
+        ctx.font = "700 14px 'Inter', sans-serif";
+        ctx.fillText(`CURRENT STAGE: ${roundTitle} (${ROUND_CONFIGS[st.round].overs} OVERS)`, w * 0.5, 62);
+
+        const cardW = isMobile ? Math.min(115, w * 0.27) : Math.min(165, w * 0.19);
+        const cardH = isMobile ? 34 : 40;
+        const leftX = isMobile ? 12 : w * 0.05;
+        const rightX = w - leftX - cardW;
+        const topArea = 84;
+        const botArea = h - 92;
+        const spanH = botArea - topArea;
+
+        const drawTeamPill = (team, x, y, highlightPlayer = false) => {
+          if (!team) {
+            ctx.fillStyle = "rgba(15, 23, 42, 0.7)";
+            this.roundRect(ctx, x, y, cardW, cardH, 8, true, false);
+            ctx.strokeStyle = "#334155";
+            ctx.lineWidth = 1.5;
+            this.roundRect(ctx, x, y, cardW, cardH, 8, false, true);
+            ctx.fillStyle = "#64748B";
+            ctx.font = "700 12px 'Chakra Petch', sans-serif";
+            ctx.textAlign = "center";
+            ctx.fillText("TBD", x + cardW * 0.5, y + cardH * 0.62);
+            return;
+          }
+
+          ctx.fillStyle = highlightPlayer ? "#1e293b" : "#0f172a";
+          this.roundRect(ctx, x, y, cardW, cardH, 8, true, false);
+          ctx.strokeStyle = highlightPlayer ? "#FACC15" : team.primary;
+          ctx.lineWidth = highlightPlayer ? 2.5 : 1.5;
+          this.roundRect(ctx, x, y, cardW, cardH, 8, false, true);
+
+          ctx.fillStyle = team.primary;
+          this.roundRect(ctx, x + 4, y + 4, 8, cardH - 8, 4, true, false);
+
+          ctx.fillStyle = highlightPlayer ? "#FACC15" : "#FFFFFF";
+          ctx.font = `700 ${isMobile ? 11 : 13}px 'Chakra Petch', sans-serif`;
+          ctx.textAlign = "left";
+          ctx.fillText(isMobile ? team.short : team.name, x + 18, y + cardH * 0.63);
+        };
+
+        const qfYPositions = [
+          topArea + spanH * 0.04,
+          topArea + spanH * 0.21,
+          topArea + spanH * 0.56,
+          topArea + spanH * 0.73
+        ];
+
+        for (let i = 0; i < 4; i++) {
+          const t = st.qf[i];
+          drawTeamPill(t, leftX, qfYPositions[i], t && t.id === st.playerTeamId);
+        }
+
+        for (let i = 0; i < 4; i++) {
+          const t = st.qf[i + 4];
+          drawTeamPill(t, rightX, qfYPositions[i], t && t.id === st.playerTeamId);
+        }
+
+        if (!isMobile) {
+          const sfLeftX = leftX + cardW + 24;
+          const sfRightX = rightX - cardW - 24;
+          const sfY1 = (qfYPositions[0] + qfYPositions[1]) * 0.5;
+          const sfY2 = (qfYPositions[2] + qfYPositions[3]) * 0.5;
+
+          drawTeamPill(st.sf[0], sfLeftX, sfY1, st.sf[0] && st.sf[0].id === st.playerTeamId);
+          drawTeamPill(st.sf[1], sfLeftX, sfY2, st.sf[1] && st.sf[1].id === st.playerTeamId);
+          drawTeamPill(st.sf[2], sfRightX, sfY1, st.sf[2] && st.sf[2].id === st.playerTeamId);
+          drawTeamPill(st.sf[3], sfRightX, sfY2, st.sf[3] && st.sf[3].id === st.playerTeamId);
+        }
+
+        const centerW = isMobile ? Math.min(180, w * 0.42) : 230;
+        const centerH = 155;
+        const cx = w * 0.5 - centerW * 0.5;
+        const cy = h * 0.5 - centerH * 0.5 - 10;
+
+        ctx.fillStyle = "rgba(15, 23, 42, 0.92)";
+        this.roundRect(ctx, cx, cy, centerW, centerH, 16, true, false);
+        ctx.strokeStyle = "#FACC15";
+        ctx.lineWidth = 2.5;
+        this.roundRect(ctx, cx, cy, centerW, centerH, 16, false, true);
+
+        const cfg = this.tourney.getCurrentMatchConfig();
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#FACC15";
+        ctx.font = "700 14px 'Chakra Petch', sans-serif";
+        ctx.fillText(cfg.roundName, w * 0.5, cy + 28);
+
+        ctx.fillStyle = "#FFFFFF";
+        ctx.font = `700 ${isMobile ? 16 : 20}px 'Chakra Petch', sans-serif`;
+        ctx.fillText(`${cfg.playerTeam.short}  VS  ${cfg.opponentTeam.short}`, w * 0.5, cy + 62);
+
+        ctx.fillStyle = "#94A3B8";
+        ctx.font = "600 12px 'Inter', sans-serif";
+        ctx.fillText(`CHASE TARGET: ${cfg.target} IN ${cfg.overs} OV`, w * 0.5, cy + 88);
+
+        const playW = Math.min(260, w * 0.72);
+        this.drawCardButton(
+          ctx,
+          w * 0.5 - playW * 0.5,
+          h - 72,
+          playW,
+          54,
+          "#16A34A",
+          "#4ADE80",
+          `PLAY ${cfg.roundName}`,
+          "",
+          () => {
+            this.startMatch(cfg);
+          }
+        );
+      }
+
+      // --------------------------------------------------------------------------
+      // SCREEN 4B: QUICK PLAY CUSTOM MATCH CONFIGURATOR
+      // --------------------------------------------------------------------------
+      renderQuickPlaySetup(ctx) {
+        const w = this.width;
+        const h = this.height;
+        const isMobile = w < 640;
+
+        this.drawBackButton(ctx, 16, 16, () => { this.screen = "MENU"; });
+        this.drawMuteButton(ctx, w - 58, 16, 42);
+
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#4ADE80";
+        ctx.font = `700 ${isMobile ? 22 : 30}px 'Chakra Petch', sans-serif`;
+        ctx.fillText("QUICK PLAY MATCH", w * 0.5, 42);
+
+        ctx.fillStyle = "#94A3B8";
+        ctx.font = "600 13px 'Inter', sans-serif";
+        ctx.fillText("CUSTOMIZE TEAMS, OVERS & AI DIFFICULTY", w * 0.5, 64);
+
+        const panelW = Math.min(540, w * 0.9);
+        const px = w * 0.5 - panelW * 0.5;
+        let curY = 86;
+        const rowH = isMobile ? 64 : 74;
+        const rowGap = 12;
+
+        const playerTeam = TEAMS[this.qpPlayerIdx];
+        const oppTeam = TEAMS[this.qpOppIdx];
+        const overs = QUICK_PLAY_OVERS[this.qpOversIdx];
+        const diff = QUICK_PLAY_DIFFS[this.qpDiffIdx];
+        const computedTarget = overs * diff.rpo;
+
+        const drawSelectorRow = (label, valueText, accentColor, onPrev, onNext) => {
+          ctx.fillStyle = "#0f172a";
+          this.roundRect(ctx, px, curY, panelW, rowH, 14, true, false);
+          ctx.strokeStyle = "#334155";
+          ctx.lineWidth = 1.5;
+          this.roundRect(ctx, px, curY, panelW, rowH, 14, false, true);
+
+          ctx.textAlign = "center";
+          ctx.fillStyle = "#94A3B8";
+          ctx.font = "600 11px 'Inter', sans-serif";
+          ctx.fillText(label, w * 0.5, curY + 22);
+
+          ctx.fillStyle = accentColor;
+          ctx.font = `700 ${isMobile ? 17 : 21}px 'Chakra Petch', sans-serif`;
+          ctx.fillText(valueText, w * 0.5, curY + rowH - 16);
+
+          const arrowW = 48;
+          const arrowH = rowH - 16;
+          this.drawSmallButton(ctx, px + 10, curY + 8, arrowW, arrowH, "#1e293b", "◀", onPrev);
+          this.drawSmallButton(ctx, px + panelW - arrowW - 10, curY + 8, arrowW, arrowH, "#1e293b", "▶", onNext);
+
+          curY += rowH + rowGap;
+        };
+
+        drawSelectorRow("YOUR FRANCHISE", `${playerTeam.name} (${playerTeam.short})`, "#FACC15", () => {
+          this.qpPlayerIdx = (this.qpPlayerIdx - 1 + TEAMS.length) % TEAMS.length;
+          if (this.qpPlayerIdx === this.qpOppIdx) this.qpOppIdx = (this.qpOppIdx + 1) % TEAMS.length;
+        }, () => {
+          this.qpPlayerIdx = (this.qpPlayerIdx + 1) % TEAMS.length;
+          if (this.qpPlayerIdx === this.qpOppIdx) this.qpOppIdx = (this.qpOppIdx + 1) % TEAMS.length;
+        });
+
+        drawSelectorRow("OPPONENT FRANCHISE", `${oppTeam.name} (${oppTeam.short})`, "#38BDF8", () => {
+          this.qpOppIdx = (this.qpOppIdx - 1 + TEAMS.length) % TEAMS.length;
+          if (this.qpOppIdx === this.qpPlayerIdx) this.qpOppIdx = (this.qpOppIdx + 1) % TEAMS.length;
+        }, () => {
+          this.qpOppIdx = (this.qpOppIdx + 1) % TEAMS.length;
+          if (this.qpOppIdx === this.qpPlayerIdx) this.qpOppIdx = (this.qpOppIdx + 1) % TEAMS.length;
+        });
+
+        drawSelectorRow("MATCH LENGTH", `${overs} ${overs === 1 ? "OVER" : "OVERS"} (${overs * 6} BALLS)`, "#FFFFFF", () => {
+          this.qpOversIdx = (this.qpOversIdx - 1 + QUICK_PLAY_OVERS.length) % QUICK_PLAY_OVERS.length;
+        }, () => {
+          this.qpOversIdx = (this.qpOversIdx + 1) % QUICK_PLAY_OVERS.length;
+        });
+
+        drawSelectorRow("AI DIFFICULTY", `${diff.label}  •  CHASE TARGET: ${computedTarget}`, "#C084FC", () => {
+          this.qpDiffIdx = (this.qpDiffIdx - 1 + QUICK_PLAY_DIFFS.length) % QUICK_PLAY_DIFFS.length;
+        }, () => {
+          this.qpDiffIdx = (this.qpDiffIdx + 1) % QUICK_PLAY_DIFFS.length;
+        });
+
+        const startW = Math.min(320, w * 0.84);
+        this.drawCardButton(
+          ctx,
+          w * 0.5 - startW * 0.5,
+          h - 72,
+          startW,
+          56,
+          "#16A34A",
+          "#4ADE80",
+          "START QUICK MATCH",
+          "",
+          () => {
+            this.startMatch({
+              mode: "QUICK_PLAY",
+              roundName: `QUICK PLAY (${overs} OV)`,
+              overs,
+              target: computedTarget,
+              wicketsMax: 3,
+              aiSpeed: diff.aiSpeed,
+              spinChance: diff.spinChance,
+              swingChance: diff.swingChance,
+              playerTeam,
+              opponentTeam: oppTeam
+            });
+          }
+        );
+      }
+
+      // --------------------------------------------------------------------------
+      // SCREEN 4C: CHALLENGE TASKS (12 SCENARIO MISSIONS)
+      // --------------------------------------------------------------------------
+      renderChallengeSelect(ctx) {
+        const w = this.width;
+        const h = this.height;
+        const isMobile = w < 640;
+
+        this.drawBackButton(ctx, 16, 16, () => { this.screen = "MENU"; });
+        this.drawMuteButton(ctx, w - 58, 16, 42);
+
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#C084FC";
+        ctx.font = `700 ${isMobile ? 22 : 30}px 'Chakra Petch', sans-serif`;
+        ctx.fillText("CHALLENGE TASKS", w * 0.5, 42);
+
+        ctx.fillStyle = "#FACC15";
+        ctx.font = "600 13px 'Inter', sans-serif";
+        ctx.fillText(`SCENARIOS COMPLETED: ${this.challenges.getCompletedCount()} / ${CHALLENGE_TASKS.length}`, w * 0.5, 64);
+
+        const cols = isMobile ? 1 : 2;
+        const rows = isMobile ? 6 : 3;
+        const padX = isMobile ? 18 : w * 0.08;
+        const topY = 82;
+        const botY = h - 72;
+        const gap = isMobile ? 8 : 14;
+        const cellW = (w - padX * 2 - gap * (cols - 1)) / cols;
+        const cellH = (botY - topY - gap * (rows - 1)) / rows;
+
+        const startIdx = this.challenges.page * 6;
+        for (let i = 0; i < 6; i++) {
+          const idx = startIdx + i;
+          const task = CHALLENGE_TASKS[idx];
+          if (!task) continue;
+
+          const r = Math.floor(i / cols);
+          const c = i % cols;
+          const cx = padX + c * (cellW + gap);
+          const cy = topY + r * (cellH + gap);
+          const done = this.challenges.completed[idx];
+
+          ctx.fillStyle = done ? "#132a1e" : "#0f172a";
+          this.roundRect(ctx, cx, cy, cellW, cellH, 12, true, false);
+          ctx.strokeStyle = done ? "#4ADE80" : "#7C3AED";
+          ctx.lineWidth = 2;
+          this.roundRect(ctx, cx, cy, cellW, cellH, 12, false, true);
+
+          ctx.textAlign = "left";
+          ctx.fillStyle = done ? "#4ADE80" : "#FACC15";
+          ctx.font = `700 ${isMobile ? 13 : 16}px 'Chakra Petch', sans-serif`;
+          ctx.fillText(`#${idx + 1} ${task.title}`, cx + 14, cy + (isMobile ? 20 : 26));
+
+          ctx.fillStyle = "#CBD5E1";
+          ctx.font = `500 ${isMobile ? 11 : 12.5}px 'Inter', sans-serif`;
+          ctx.fillText(task.desc, cx + 14, cy + (isMobile ? 38 : 48));
+
+          ctx.textAlign = "right";
+          ctx.fillStyle = done ? "#4ADE80" : "#C084FC";
+          ctx.font = "700 12px 'Chakra Petch', sans-serif";
+          ctx.fillText(done ? "COMPLETED ✓" : "PLAY ▶", cx + cellW - 14, cy + (isMobile ? 20 : 26));
+
+          this.registerHitbox(cx, cy, cellW, cellH, () => {
+            this.startMatch(this.challenges.getChallengeConfig(idx));
+          });
+        }
+
+        const navW = 110;
+        const navH = 40;
+        const navY = h - 56;
+        if (this.challenges.page > 0) {
+          this.drawSmallButton(ctx, w * 0.5 - navW - 55, navY, navW, navH, "#1e293b", "◀ PREV", () => {
+            this.challenges.page--;
+          });
+        }
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#FFFFFF";
+        ctx.font = "700 15px 'Chakra Petch', sans-serif";
+        ctx.fillText(`PAGE ${this.challenges.page + 1} / 2`, w * 0.5, navY + 25);
+        if (this.challenges.page < 1) {
+          this.drawSmallButton(ctx, w * 0.5 + 55, navY, navW, navH, "#1e293b", "NEXT ▶", () => {
+            this.challenges.page++;
+          });
+        }
+      }
+
+      // --------------------------------------------------------------------------
+      // SCREEN 5: CORE 2.5D CRICKET GAMEPLAY
+      // --------------------------------------------------------------------------
+      renderMatch(ctx) {
+        const w = this.width;
+        const h = this.height;
+        const isMobile = w < 640;
+        const ms = this.matchState;
+        const cfg = this.matchCfg;
+
+        // 1. Outfield Lush Grass Oval
+        const grassGrad = ctx.createRadialGradient(w * 0.5, h * 0.48, 20, w * 0.5, h * 0.48, Math.max(w, h) * 0.65);
+        grassGrad.addColorStop(0, "#22c55e");
+        grassGrad.addColorStop(0.55, "#16a34a");
+        grassGrad.addColorStop(0.88, "#14532d");
+        grassGrad.addColorStop(1, "#052e16");
+        ctx.fillStyle = grassGrad;
+        ctx.fillRect(0, 0, w, h);
+
+        // Boundary Rope Ellipse
+        const rx = w * 0.45;
+        const ry = h * 0.37;
+        const ovalY = h * 0.47;
+
+        ctx.strokeStyle = "#FACC15";
+        ctx.lineWidth = 4;
+        ctx.setLineDash([12, 8]);
+        ctx.beginPath();
+        ctx.ellipse(w * 0.5, ovalY, rx, ry, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Inner 30-Yard Circle
+        ctx.strokeStyle = "rgba(255,255,255,0.28)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(w * 0.5, ovalY, rx * 0.56, ry * 0.56, 0, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // 2. Perspective Cricket Pitch Trapezoid
+        const pitchTopY = ovalY - ry * 0.44;
+        const pitchBotY = ovalY + ry * 0.52;
+        const topHalfW = Math.min(42, w * 0.065);
+        const botHalfW = Math.min(78, w * 0.125);
+
+        ctx.fillStyle = "#e7c697";
+        ctx.beginPath();
+        ctx.moveTo(w * 0.5 - topHalfW, pitchTopY);
+        ctx.lineTo(w * 0.5 + topHalfW, pitchTopY);
+        ctx.lineTo(w * 0.5 + botHalfW, pitchBotY);
+        ctx.lineTo(w * 0.5 - botHalfW, pitchBotY);
+        ctx.closePath();
+        ctx.fill();
+
+        // Crease Lines
+        ctx.strokeStyle = "#FFFFFF";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(w * 0.5 - topHalfW * 1.15, pitchTopY + 14);
+        ctx.lineTo(w * 0.5 + topHalfW * 1.15, pitchTopY + 14);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(w * 0.5 - botHalfW * 1.15, pitchBotY - 22);
+        ctx.lineTo(w * 0.5 + botHalfW * 1.15, pitchBotY - 22);
+        ctx.stroke();
+
+        const projectPitch = (nx, ny) => {
+          const clampedY = Math.max(-0.3, Math.min(1.3, ny));
+          const sy = pitchTopY + clampedY * (pitchBotY - pitchTopY);
+          const halfW = topHalfW + clampedY * (botHalfW - topHalfW);
+          const sx = w * 0.5 + nx * halfW;
+          return { x: sx, y: sy, scale: 0.65 + clampedY * 0.55 };
+        };
+
+        // 3. Stumps
+        this.drawStumps(ctx, w * 0.5, pitchTopY + 8, 0.65);
+        this.drawStumps(ctx, w * 0.5, pitchBotY - 12, 1.0);
+
+        // 4. Fielders
+        ms.fielders.forEach(f => {
+          const fx = w * 0.5 + Math.cos(f.angle) * rx * f.dist;
+          const fy = ovalY + Math.sin(f.angle) * ry * f.dist;
+          this.drawPlayerSprite(ctx, fx, fy, 0.72, cfg.opponentTeam.primary, cfg.opponentTeam.secondary, false);
+        });
+
+        // 5. Bowler
+        const bowlerPos = projectPitch(-0.18, ms.bowlerY);
+        this.drawPlayerSprite(ctx, bowlerPos.x, bowlerPos.y, bowlerPos.scale, cfg.opponentTeam.primary, cfg.opponentTeam.secondary, false);
+
+        // 6. Pitch Bounce Marker
+        if (ms.phase === "BOWLING" && !ms.hasBounced) {
+          const bouncePos = projectPitch(ms.ballX, ms.bounceY);
+          ctx.strokeStyle = "rgba(239, 68, 68, 0.85)";
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.ellipse(bouncePos.x, bouncePos.y, 10, 5, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        // 7. Batter & Willow Bat
+        const batterPos = projectPitch(-0.22, 0.94);
+        this.drawBatter(ctx, batterPos.x, batterPos.y, cfg.playerTeam.primary, cfg.playerTeam.secondary, ms);
+
+        // 8. Cricket Ball
+        const ballPos = projectPitch(ms.ballX, ms.ballY);
+        ctx.fillStyle = "rgba(0,0,0,0.35)";
+        ctx.beginPath();
+        ctx.ellipse(ballPos.x, ballPos.y, 6 * ballPos.scale, 3 * ballPos.scale, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        const ballRadius = Math.max(4.5, 6.5 * ballPos.scale + ms.ballZ * 0.03);
+        ctx.fillStyle = "#DC2626";
+        ctx.beginPath();
+        ctx.arc(ballPos.x, ballPos.y - ms.ballZ, ballRadius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#FFFFFF";
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+
+        // 9. HUD & Controls
+        this.renderMatchHUD(ctx, isMobile);
+        this.renderBattingControls(ctx, isMobile);
+
+        // Active Challenge Mission Banner below HUD
+        if (cfg.mode === "CHALLENGE") {
+          const bannerY = isMobile ? 68 : 74;
+          const bannerW = Math.min(500, w * 0.92);
+          ctx.fillStyle = "rgba(88, 28, 135, 0.88)";
+          this.roundRect(ctx, w * 0.5 - bannerW * 0.5, bannerY, bannerW, 24, 6, true, false);
+          ctx.strokeStyle = "#C084FC";
+          ctx.lineWidth = 1;
+          this.roundRect(ctx, w * 0.5 - bannerW * 0.5, bannerY, bannerW, 24, 6, false, true);
+
+          ctx.textAlign = "center";
+          ctx.fillStyle = "#F3E8FF";
+          ctx.font = "600 11.5px 'Inter', sans-serif";
+          let extraProgress = "";
+          if (cfg.minSixes) extraProgress = ` • SIXES: ${ms.sixesHit}/${cfg.minSixes}`;
+          if (cfg.minBoundaries) extraProgress = ` • 4s/6s: ${ms.boundariesHit}/${cfg.minBoundaries}`;
+          ctx.fillText(`MISSION: ${cfg.taskDesc}${extraProgress}`, w * 0.5, bannerY + 16);
+        }
+      }
+
+      drawStumps(ctx, cx, cy, scale) {
+        const gap = 5 * scale;
+        const h = 18 * scale;
+        ctx.fillStyle = "#FDE047";
+        for (let i = -1; i <= 1; i++) {
+          ctx.fillRect(cx + i * gap - 1.5 * scale, cy - h, 3 * scale, h);
+        }
+        ctx.fillStyle = "#EF4444";
+        ctx.fillRect(cx - gap - 1.5 * scale, cy - h - 2 * scale, gap * 2 + 3 * scale, 2.2 * scale);
+      }
+
+      drawPlayerSprite(ctx, x, y, scale, primary, secondary, isBatter) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.scale(scale, scale);
+
+        ctx.fillStyle = "rgba(0,0,0,0.3)";
+        ctx.beginPath();
+        ctx.ellipse(0, 2, 11, 5, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = primary;
+        this.roundRect(ctx, -8, -22, 16, 16, 5, true, false);
+        ctx.strokeStyle = secondary;
+        ctx.lineWidth = 2;
+        this.roundRect(ctx, -8, -22, 16, 16, 5, false, true);
+
+        ctx.fillStyle = "#FCD34D";
+        ctx.beginPath();
+        ctx.arc(0, -28, 6, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = isBatter ? primary : secondary;
+        ctx.beginPath();
+        ctx.arc(0, -30, 6.2, Math.PI, 0);
+        ctx.fill();
+
+        ctx.restore();
+      }
+
+      drawBatter(ctx, x, y, primary, secondary, ms) {
+        this.drawPlayerSprite(ctx, x, y, 1.12, primary, secondary, true);
+
+        ctx.save();
+        ctx.translate(x + 10, y - 14);
+        let batAngle = -0.35;
+        if (ms.isSwinging) {
+          const dirAngle = SHOT_DIRS[ms.shotDir].angle;
+          batAngle = -0.35 + Math.sin(ms.swingProgress * Math.PI) * (2.2 + dirAngle);
+        }
+        ctx.rotate(batAngle);
+
+        ctx.fillStyle = "#1E293B";
+        ctx.fillRect(-2, -18, 4, 8);
+
+        ctx.fillStyle = "#D97706";
+        this.roundRect(ctx, -3.5, -10, 7, 22, 2, true, false);
+        ctx.strokeStyle = "#FEF3C7";
+        ctx.lineWidth = 1;
+        this.roundRect(ctx, -3.5, -10, 7, 22, 2, false, true);
+
+        ctx.restore();
+      }
+
+      renderMatchHUD(ctx, isMobile) {
+        const w = this.width;
+        const ms = this.matchState;
+        const cfg = this.matchCfg;
+
+        const hudH = isMobile ? 64 : 70;
+        ctx.fillStyle = "rgba(7, 19, 24, 0.88)";
+        ctx.fillRect(0, 0, w, hudH);
+        ctx.strokeStyle = "rgba(255,255,255,0.12)";
+        ctx.beginPath();
+        ctx.moveTo(0, hudH);
+        ctx.lineTo(w, hudH);
+        ctx.stroke();
+
+        this.drawBackButton(ctx, 10, 12, () => {
+          if (cfg.mode === "TOURNAMENT") this.screen = "TOURNEY_BRACKET";
+          else if (cfg.mode === "CHALLENGE") this.screen = "CHALLENGE_SELECT";
+          else if (cfg.mode === "QUICK_PLAY") this.screen = "QUICK_PLAY";
+          else this.screen = "CAMPAIGN_SELECT";
+        });
+
+        this.drawMuteButton(ctx, w - 50, 12, 40);
+
+        const scoreX = isMobile ? 62 : 76;
+        ctx.fillStyle = cfg.playerTeam.primary;
+        this.roundRect(ctx, scoreX, 10, isMobile ? 125 : 165, 46, 10, true, false);
+        ctx.strokeStyle = cfg.playerTeam.secondary;
+        ctx.lineWidth = 2;
+        this.roundRect(ctx, scoreX, 10, isMobile ? 125 : 165, 46, 10, false, true);
+
+        ctx.textAlign = "left";
+        ctx.fillStyle = "#FFFFFF";
+        ctx.font = "700 12px 'Chakra Petch', sans-serif";
+        ctx.fillText(cfg.playerTeam.short, scoreX + 10, 26);
+
+        ctx.fillStyle = "#FACC15";
+        ctx.font = `700 ${isMobile ? 18 : 22}px 'Chakra Petch', sans-serif`;
+        ctx.fillText(`${ms.runs}/${ms.wickets}`, scoreX + 10, 48);
+
+        const oversStr = cfg.customTotalBalls
+          ? `${ms.ballsBowled}/${ms.totalBalls}B`
+          : `${Math.floor(ms.ballsBowled / 6)}.${ms.ballsBowled % 6}/${cfg.overs}`;
+        ctx.fillStyle = "#E2E8F0";
+        ctx.font = "600 11.5px 'Inter', sans-serif";
+        ctx.fillText(cfg.customTotalBalls ? oversStr : `OV ${oversStr}`, scoreX + (isMobile ? 62 : 90), 47);
+
+        const runsNeeded = Math.max(0, cfg.target - ms.runs);
+        const ballsLeft = ms.totalBalls - ms.ballsBowled;
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#38BDF8";
+        ctx.font = "700 12px 'Chakra Petch', sans-serif";
+        ctx.fillText(cfg.roundName, w * 0.5 + (isMobile ? 25 : 0), 23);
+
+        ctx.fillStyle = "#FFFFFF";
+        ctx.font = `700 ${isMobile ? 13 : 16}px 'Chakra Petch', sans-serif`;
+        ctx.fillText(`NEED ${runsNeeded} OFF ${ballsLeft} BALLS`, w * 0.5 + (isMobile ? 25 : 0), 46);
+
+        if (!isMobile) {
+          const startBallX = w - 255;
+          ms.recentBalls.forEach((b, idx) => {
+            const bx = startBallX + idx * 32;
+            ctx.fillStyle = b === "6" ? "#FACC15" : b === "4" ? "#4ADE80" : b === "W" ? "#EF4444" : "#1e293b";
+            ctx.beginPath();
+            ctx.arc(bx, 33, 13, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = (b === "6" || b === "4") ? "#051910" : "#FFFFFF";
+            ctx.font = "700 12px 'Chakra Petch', sans-serif";
+            ctx.textAlign = "center";
+            ctx.fillText(b, bx, 37);
+          });
+        }
+      }
+
+      renderBattingControls(ctx, isMobile) {
+        const w = this.width;
+        const h = this.height;
+        const ms = this.matchState;
+
+        const barH = isMobile ? 104 : 92;
+        const barY = h - barH;
+
+        ctx.fillStyle = "rgba(7, 19, 24, 0.86)";
+        ctx.fillRect(0, barY, w, barH);
+
+        const dirs = ["LEFT", "STRAIGHT", "RIGHT"];
+        const dirBtnW = isMobile ? Math.min(68, w * 0.17) : 92;
+        const dirBtnH = isMobile ? 54 : 56;
+        const dirStartX = isMobile ? 12 : 28;
+        const btnY = barY + (barH - dirBtnH) * 0.5;
+
+        dirs.forEach((d, idx) => {
+          const bx = dirStartX + idx * (dirBtnW + 8);
+          const active = ms.shotDir === d;
+          ctx.fillStyle = active ? "#0284C7" : "#1e293b";
+          this.roundRect(ctx, bx, btnY, dirBtnW, dirBtnH, 10, true, false);
+          ctx.strokeStyle = active ? "#38BDF8" : "#334155";
+          ctx.lineWidth = active ? 2.5 : 1.5;
+          this.roundRect(ctx, bx, btnY, dirBtnW, dirBtnH, 10, false, true);
+
+          ctx.textAlign = "center";
+          ctx.fillStyle = active ? "#FFFFFF" : "#94A3B8";
+          ctx.font = `700 ${isMobile ? 12 : 14}px 'Chakra Petch', sans-serif`;
+          const icon = d === "LEFT" ? "↖ LEG" : d === "STRAIGHT" ? "↑ STR" : "OFF ↗";
+          ctx.fillText(icon, bx + dirBtnW * 0.5, btnY + dirBtnH * 0.58);
+
+          this.registerHitbox(bx, btnY, dirBtnW, dirBtnH, () => {
+            this.setShotDirection(d);
+          });
+        });
+
+        const swingW = isMobile ? Math.min(92, w * 0.23) : 135;
+        const swingH = dirBtnH;
+        const rightMargin = isMobile ? 12 : 28;
+
+        const driveX = w - rightMargin - swingW * 2 - 10;
+        ctx.fillStyle = "#16A34A";
+        this.roundRect(ctx, driveX, btnY, swingW, swingH, 12, true, false);
+        ctx.strokeStyle = "#4ADE80";
+        ctx.lineWidth = 2;
+        this.roundRect(ctx, driveX, btnY, swingW, swingH, 12, false, true);
+
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#FFFFFF";
+        ctx.font = `700 ${isMobile ? 13 : 16}px 'Chakra Petch', sans-serif`;
+        ctx.fillText("DRIVE", driveX + swingW * 0.5, btnY + swingH * 0.48);
+        ctx.font = "600 10px 'Inter', sans-serif";
+        ctx.fillStyle = "#DCFCE7";
+        ctx.fillText("SAFE / 4", driveX + swingW * 0.5, btnY + swingH * 0.78);
+
+        this.registerHitbox(driveX, btnY, swingW, swingH, () => {
+          this.triggerSwing(false);
+        });
+
+        const loftX = w - rightMargin - swingW;
+        ctx.fillStyle = "#D97706";
+        this.roundRect(ctx, loftX, btnY, swingW, swingH, 12, true, false);
+        ctx.strokeStyle = "#FACC15";
+        ctx.lineWidth = 2.5;
+        this.roundRect(ctx, loftX, btnY, swingW, swingH, 12, false, true);
+
+        ctx.fillStyle = "#FFFFFF";
+        ctx.font = `700 ${isMobile ? 14 : 17}px 'Chakra Petch', sans-serif`;
+        ctx.fillText("LOFT HIT", loftX + swingW * 0.5, btnY + swingH * 0.48);
+        ctx.font = "600 10px 'Inter', sans-serif";
+        ctx.fillStyle = "#FEF08A";
+        ctx.fillText("POWER SIX", loftX + swingW * 0.5, btnY + swingH * 0.78);
+
+        this.registerHitbox(loftX, btnY, swingW, swingH, () => {
+          this.triggerSwing(true);
+        });
+      }
+
+      // --------------------------------------------------------------------------
+      // SCREEN 6: MATCH RESULT & CELEBRATION
+      // --------------------------------------------------------------------------
+      renderMatchResult(ctx) {
+        const w = this.width;
+        const h = this.height;
+        const res = this.lastResultData;
+        if (!res) return;
+
+        if (res.didWin && Math.random() < 0.25) {
+          this.spawnBurst(Math.random() * w, h * 0.25, Math.random() > 0.5 ? "#FACC15" : "#4ADE80", 4);
+        }
+
+        const cardW = Math.min(440, w * 0.88);
+        const cardH = 310;
+        const cx = w * 0.5 - cardW * 0.5;
+        const cy = h * 0.5 - cardH * 0.5;
+
+        ctx.fillStyle = "#0f172a";
+        this.roundRect(ctx, cx, cy, cardW, cardH, 20, true, false);
+        ctx.strokeStyle = res.didWin ? "#FACC15" : "#EF4444";
+        ctx.lineWidth = 3;
+        this.roundRect(ctx, cx, cy, cardW, cardH, 20, false, true);
+
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#94A3B8";
+        ctx.font = "700 14px 'Chakra Petch', sans-serif";
+        ctx.fillText(res.subtitle, w * 0.5, cy + 40);
+
+        ctx.fillStyle = res.didWin ? "#FACC15" : "#EF4444";
+        ctx.font = `700 ${w < 500 ? 24 : 30}px 'Chakra Petch', sans-serif`;
+        ctx.fillText(res.title, w * 0.5, cy + 82);
+
+        ctx.fillStyle = "#FFFFFF";
+        ctx.font = "600 15px 'Inter', sans-serif";
+        ctx.fillText(res.scoreSummary, w * 0.5, cy + 122);
+
+        if (res.mode === "CAMPAIGN" && res.didWin) {
+          const starsText = `${res.starsEarned >= 1 ? "★" : "☆"} ${res.starsEarned >= 2 ? "★" : "☆"} ${res.starsEarned >= 3 ? "★" : "☆"}`;
+          ctx.fillStyle = "#FACC15";
+          ctx.font = "700 36px sans-serif";
+          ctx.fillText(starsText, w * 0.5, cy + 174);
+        } else if (res.mode === "TOURNAMENT" && res.tourneyStatus === "CHAMPION") {
+          ctx.fillStyle = "#FACC15";
+          ctx.font = "700 22px 'Chakra Petch', sans-serif";
+          ctx.fillText(`🏆 ${res.playerTeam.name} LIFT THE CUP! 🏆`, w * 0.5, cy + 172);
+        }
+
+        const btnW = cardW - 60;
+        const btnY = cy + 215;
+
+        if (res.mode === "CAMPAIGN") {
+          const nextLvl = res.levelIdx + 1;
+          if (res.didWin && nextLvl < 50) {
+            this.drawCardButton(ctx, w * 0.5 - btnW * 0.5, btnY, btnW, 56, "#16A34A", "#4ADE80", `PLAY LEVEL ${nextLvl + 1}`, "", () => {
+              this.startMatch(this.campaign.getLevelConfig(nextLvl));
+            });
+          } else {
+            this.drawCardButton(ctx, w * 0.5 - btnW * 0.5, btnY, btnW, 56, "#0284C7", "#38BDF8", res.didWin ? "BACK TO LEVELS" : "RETRY LEVEL", "", () => {
+              if (res.didWin) {
+                this.screen = "CAMPAIGN_SELECT";
+              } else {
+                this.startMatch(this.campaign.getLevelConfig(res.levelIdx));
+              }
+            });
+          }
+        } else if (res.mode === "TOURNAMENT") {
+          if (res.tourneyStatus === "ADVANCE") {
+            this.drawCardButton(ctx, w * 0.5 - btnW * 0.5, btnY, btnW, 56, "#16A34A", "#4ADE80", "VIEW BRACKET", "", () => {
+              this.screen = "TOURNEY_BRACKET";
+            });
+          } else {
+            this.drawCardButton(ctx, w * 0.5 - btnW * 0.5, btnY, btnW, 56, "#D97706", "#FACC15", "NEW TOURNAMENT", "", () => {
+              this.screen = "TEAM_SELECT";
+            });
+          }
+        } else if (res.mode === "QUICK_PLAY") {
+          this.drawCardButton(ctx, w * 0.5 - btnW * 0.5, btnY, btnW, 56, "#16A34A", "#4ADE80", "PLAY AGAIN / SETUP", "", () => {
+            this.screen = "QUICK_PLAY";
+          });
+        } else if (res.mode === "CHALLENGE") {
+          const nextCh = res.challengeIdx + 1;
+          if (res.didWin && nextCh < CHALLENGE_TASKS.length) {
+            this.drawCardButton(ctx, w * 0.5 - btnW * 0.5, btnY, btnW, 56, "#7C3AED", "#C084FC", `NEXT TASK (#${nextCh + 1})`, "", () => {
+              this.startMatch(this.challenges.getChallengeConfig(nextCh));
+            });
+          } else {
+            this.drawCardButton(ctx, w * 0.5 - btnW * 0.5, btnY, btnW, 56, "#7C3AED", "#C084FC", res.didWin ? "ALL TASKS MENU" : "RETRY MISSION", "", () => {
+              if (res.didWin) {
+                this.screen = "CHALLENGE_SELECT";
+              } else {
+                this.startMatch(this.challenges.getChallengeConfig(res.challengeIdx));
+              }
+            });
+          }
+        }
+      }
+
+      // --------------------------------------------------------------------------
+      // UI HELPER COMPONENTS
+      // --------------------------------------------------------------------------
+      renderEffects(ctx) {
+        this.particles.forEach(p => {
+          ctx.globalAlpha = Math.max(0, p.life);
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+          ctx.fill();
+        });
+        ctx.globalAlpha = 1;
+
+        this.floatingTexts.forEach(ft => {
+          ctx.globalAlpha = Math.min(1, ft.life / (ft.maxLife * 0.4));
+          ctx.textAlign = "center";
+          ctx.font = `italic 700 ${ft.size}px 'Chakra Petch', sans-serif`;
+          ctx.fillStyle = "#000000";
+          ctx.fillText(ft.text, ft.x + 2, ft.y + 2);
+          ctx.fillStyle = ft.color;
+          ctx.fillText(ft.text, ft.x, ft.y);
+        });
+        ctx.globalAlpha = 1;
+      }
+
+      drawCardButton(ctx, x, y, w, h, bg, border, title, subtitle, action) {
+        ctx.fillStyle = bg;
+        this.roundRect(ctx, x, y, w, h, 14, true, false);
+        ctx.strokeStyle = border;
+        ctx.lineWidth = 2.5;
+        this.roundRect(ctx, x, y, w, h, 14, false, true);
+
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#FFFFFF";
+        ctx.font = "700 18px 'Chakra Petch', sans-serif";
+        ctx.fillText(title, x + w * 0.5, subtitle ? y + h * 0.46 : y + h * 0.60);
+
+        if (subtitle) {
+          ctx.fillStyle = "rgba(255,255,255,0.88)";
+          ctx.font = "600 12px 'Inter', sans-serif";
+          ctx.fillText(subtitle, x + w * 0.5, y + h * 0.78);
+        }
+
+        this.registerHitbox(x, y, w, h, action);
+      }
+
+      drawSmallButton(ctx, x, y, w, h, bg, label, action) {
+        ctx.fillStyle = bg;
+        this.roundRect(ctx, x, y, w, h, 10, true, false);
+        ctx.strokeStyle = "#38BDF8";
+        ctx.lineWidth = 1.5;
+        this.roundRect(ctx, x, y, w, h, 10, false, true);
+
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#FFFFFF";
+        ctx.font = "700 14px 'Chakra Petch', sans-serif";
+        ctx.fillText(label, x + w * 0.5, y + h * 0.62);
+
+        this.registerHitbox(x, y, w, h, action);
+      }
+
+      drawBackButton(ctx, x, y, action) {
+        const size = 40;
+        ctx.fillStyle = "rgba(30, 41, 59, 0.9)";
+        this.roundRect(ctx, x, y, size, size, 10, true, false);
+        ctx.strokeStyle = "#475569";
+        ctx.lineWidth = 1.5;
+        this.roundRect(ctx, x, y, size, size, 10, false, true);
+
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#FFFFFF";
+        ctx.font = "700 18px sans-serif";
+        ctx.fillText("◀", x + size * 0.5, y + size * 0.67);
+
+        this.registerHitbox(x, y, size, size, action);
+      }
+
+      drawMuteButton(ctx, x, y, size) {
+        ctx.fillStyle = "rgba(30, 41, 59, 0.9)";
+        this.roundRect(ctx, x, y, size, size, 10, true, false);
+        ctx.strokeStyle = this.sound.muted ? "#EF4444" : "#4ADE80";
+        ctx.lineWidth = 1.5;
+        this.roundRect(ctx, x, y, size, size, 10, false, true);
+
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#FFFFFF";
+        ctx.font = "18px sans-serif";
+        ctx.fillText(this.sound.muted ? "🔇" : "🔊", x + size * 0.5, y + size * 0.67);
+
+        this.registerHitbox(x, y, size, size, () => {
+          this.sound.toggleMute();
+        });
+      }
+
+      roundRect(ctx, x, y, w, h, r, fill, stroke) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.arcTo(x + w, y, x + w, y + h, r);
+        ctx.arcTo(x + w, y + h, x, y + h, r);
+        ctx.arcTo(x, y + h, x, y, r);
+        ctx.arcTo(x, y, x + w, y, r);
+        ctx.closePath();
+        if (fill) ctx.fill();
+        if (stroke) ctx.stroke();
+      }
+    }
+
+    // ============================================================================
+    // 5. BOOTSTRAP ON WINDOW LOAD
+    // ============================================================================
+    window.onload = function () {
+      const game = new CricketArcadeGame();
+      let lastTime = performance.now();
+
+      function gameLoop(now) {
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+
+        game.update(dt);
+        game.render();
+
+        requestAnimationFrame(gameLoop);
+      }
+
+      requestAnimationFrame(gameLoop);
+    };
+  </script>
+</body>
+</html>

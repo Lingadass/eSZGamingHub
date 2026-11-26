@@ -1,0 +1,3340 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Dholakpur Explorer — 3D Village & Driving Adventure</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+        }
+
+        html,
+        body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: #87ceeb;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            touch-action: none;
+        }
+
+        canvas#game-canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* HUD Overlay */
+        #hud {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        .hud-interactive {
+            pointer-events: auto;
+        }
+
+        /* Top Left: Minimap */
+        #minimap-wrap {
+            position: absolute;
+            top: 12px;
+            left: 12px;
+            width: 148px;
+            height: 148px;
+            border-radius: 50%;
+            border: 4px solid #ffd54f;
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35), inset 0 0 10px rgba(0, 0, 0, 0.25);
+            overflow: hidden;
+            background: #4e8c45;
+        }
+
+        #minimap {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        #minimap-label {
+            position: absolute;
+            bottom: 4px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 9px;
+            font-weight: 800;
+            letter-spacing: 0.8px;
+            color: #fff8dc;
+            text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+            pointer-events: none;
+        }
+
+        /* Top Right: Stats & Action Buttons */
+        #top-right {
+            position: absolute;
+            top: 12px;
+            right: 12px;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 8px;
+        }
+
+        .stat-row {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: flex-end;
+            gap: 8px;
+        }
+
+        .pill {
+            background: rgba(34, 24, 16, 0.78);
+            backdrop-filter: blur(6px);
+            border: 2px solid rgba(255, 213, 79, 0.65);
+            color: #fff8e7;
+            padding: 6px 12px;
+            border-radius: 999px;
+            font-size: 13px;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+        }
+
+        .pill .accent {
+            color: #ffd54f;
+            font-weight: 800;
+        }
+
+        .btn-row {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: flex-end;
+            gap: 6px;
+        }
+
+        .hud-btn {
+            background: rgba(34, 24, 16, 0.82);
+            border: 2px solid rgba(255, 255, 255, 0.35);
+            color: #fff;
+            padding: 6px 10px;
+            border-radius: 10px;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: transform 0.1s, background 0.15s;
+            box-shadow: 0 3px 8px rgba(0, 0, 0, 0.28);
+        }
+
+        .hud-btn:hover {
+            background: rgba(65, 42, 22, 0.92);
+            transform: translateY(-1px);
+        }
+
+        .hud-btn:active {
+            transform: scale(0.95);
+        }
+
+        .hud-btn.active {
+            border-color: #ffd54f;
+            color: #ffd54f;
+        }
+
+        /* Speedometer */
+        #speedo-pill {
+            display: none;
+            border-color: #ff7043;
+        }
+
+        #speedo-pill.visible {
+            display: flex;
+        }
+
+        /* Top Center: Mission / Time-Trial Banner */
+        #top-center {
+            position: absolute;
+            top: 12px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+            max-width: min(440px, 48vw);
+            text-align: center;
+        }
+
+        #mission-banner {
+            display: none;
+            background: linear-gradient(135deg, rgba(44, 24, 14, 0.9), rgba(85, 42, 16, 0.9));
+            border: 2px solid #ffd54f;
+            border-radius: 14px;
+            padding: 8px 16px;
+            color: #fff;
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+            width: 100%;
+        }
+
+        #mission-banner.visible {
+            display: block;
+        }
+
+        #mission-title {
+            font-size: 13px;
+            font-weight: 800;
+            color: #ffd54f;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        #mission-sub {
+            font-size: 12px;
+            color: #fff3e0;
+            margin-top: 2px;
+        }
+
+        #mission-timer-bar {
+            width: 100%;
+            height: 6px;
+            background: rgba(255, 255, 255, 0.18);
+            border-radius: 99px;
+            overflow: hidden;
+            margin-top: 6px;
+        }
+
+        #mission-timer-fill {
+            height: 100%;
+            width: 100%;
+            background: linear-gradient(90deg, #ff7043, #ffd54f, #66bb6a);
+            transition: width 0.1s linear;
+        }
+
+        #mission-actions {
+            margin-top: 6px;
+            display: flex;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        /* Toast Notification */
+        #toast {
+            position: absolute;
+            top: 108px;
+            left: 50%;
+            transform: translateX(-50%) translateY(-10px);
+            background: linear-gradient(135deg, #ff9800, #f57c00);
+            color: #fff;
+            font-weight: 800;
+            font-size: 14px;
+            padding: 8px 18px;
+            border-radius: 999px;
+            border: 2px solid #fff8e1;
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+            opacity: 0;
+            transition: opacity 0.25s, transform 0.25s;
+            pointer-events: none;
+            white-space: nowrap;
+        }
+
+        #toast.show {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+
+        /* Bottom Center: Prompt & Controls */
+        #bottom-center {
+            position: absolute;
+            bottom: 14px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+            width: max-content;
+            max-width: 92vw;
+        }
+
+        #context-prompt {
+            display: none;
+            background: linear-gradient(135deg, #ffd54f, #ffb300);
+            color: #2b1808;
+            font-weight: 800;
+            font-size: 14px;
+            padding: 8px 18px;
+            border-radius: 999px;
+            border: 2px solid #fff;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+            cursor: pointer;
+            animation: pulsePrompt 1.4s infinite ease-in-out;
+        }
+
+        #context-prompt.visible {
+            display: block;
+        }
+
+        @keyframes pulsePrompt {
+
+            0%,
+            100% {
+                transform: scale(1);
+            }
+
+            50% {
+                transform: scale(1.04);
+            }
+        }
+
+        #controls-legend {
+            background: rgba(24, 18, 12, 0.68);
+            color: #f5ebd6;
+            font-size: 11px;
+            padding: 5px 12px;
+            border-radius: 999px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            text-align: center;
+        }
+
+        /* Touch Controls */
+        #touch-controls {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 15;
+            display: none;
+        }
+
+        #touch-controls.active {
+            display: block;
+        }
+
+        #look-zone {
+            position: absolute;
+            top: 0;
+            right: 0;
+            width: 55%;
+            height: 100%;
+            pointer-events: auto;
+        }
+
+        /* On-Foot Virtual Joystick */
+        #joystick-base {
+            position: absolute;
+            bottom: 34px;
+            left: 30px;
+            width: 118px;
+            height: 118px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.16);
+            border: 2px solid rgba(255, 255, 255, 0.45);
+            backdrop-filter: blur(4px);
+            pointer-events: auto;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        #joystick-knob {
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            background: rgba(255, 213, 79, 0.85);
+            border: 2px solid #fff;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
+            transform: translate(0px, 0px);
+        }
+
+        .touch-btn {
+            position: absolute;
+            pointer-events: auto;
+            border-radius: 50%;
+            border: 2px solid rgba(255, 255, 255, 0.75);
+            background: rgba(34, 24, 16, 0.55);
+            backdrop-filter: blur(4px);
+            color: #fff;
+            font-weight: 800;
+            font-size: 13px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+        }
+
+        .touch-btn.pressed {
+            transform: scale(0.92);
+            background: rgba(255, 193, 7, 0.78);
+            color: #2b1808;
+        }
+
+        #btn-jump {
+            bottom: 42px;
+            right: 28px;
+            width: 72px;
+            height: 72px;
+            background: rgba(76, 175, 80, 0.58);
+        }
+
+        #btn-sprint {
+            bottom: 126px;
+            right: 34px;
+            width: 56px;
+            height: 56px;
+            font-size: 11px;
+        }
+
+        #btn-enter-car {
+            bottom: 46px;
+            right: 116px;
+            width: 68px;
+            height: 68px;
+            background: rgba(255, 152, 0, 0.82);
+            color: #261404;
+            font-size: 11px;
+            display: none;
+        }
+
+        #btn-enter-car.visible {
+            display: flex;
+        }
+
+        /* Driving Touch Layout */
+        #drive-touch {
+            display: none;
+        }
+
+        #touch-controls.driving #foot-touch {
+            display: none;
+        }
+
+        #touch-controls.driving #drive-touch {
+            display: block;
+        }
+
+        .steer-btn {
+            bottom: 36px;
+            width: 76px;
+            height: 76px;
+            border-radius: 18px;
+            font-size: 24px;
+        }
+
+        #btn-steer-left {
+            left: 24px;
+        }
+
+        #btn-steer-right {
+            left: 112px;
+        }
+
+        #btn-gas {
+            bottom: 36px;
+            right: 24px;
+            width: 82px;
+            height: 82px;
+            border-radius: 20px;
+            background: rgba(76, 175, 80, 0.68);
+            font-size: 14px;
+        }
+
+        #btn-brake {
+            bottom: 36px;
+            right: 118px;
+            width: 72px;
+            height: 72px;
+            border-radius: 20px;
+            background: rgba(244, 67, 54, 0.65);
+            font-size: 12px;
+        }
+
+        #btn-horn {
+            bottom: 128px;
+            right: 28px;
+            width: 58px;
+            height: 58px;
+            background: rgba(255, 193, 7, 0.72);
+            color: #2b1808;
+            font-size: 11px;
+        }
+
+        #btn-exit-car {
+            bottom: 122px;
+            right: 100px;
+            width: 60px;
+            height: 60px;
+            background: rgba(34, 24, 16, 0.75);
+            font-size: 11px;
+        }
+
+        /* Intro Splash Banner */
+        #intro-card {
+            position: fixed;
+            inset: 0;
+            z-index: 30;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(22, 14, 8, 0.55);
+            backdrop-filter: blur(5px);
+            padding: 16px;
+        }
+
+        #intro-card.hidden {
+            display: none;
+        }
+
+        .card-box {
+            background: linear-gradient(160deg, #fff8e7, #ffe8b3);
+            border: 4px solid #e65100;
+            border-radius: 24px;
+            max-width: 480px;
+            width: 100%;
+            padding: 24px;
+            text-align: center;
+            color: #3e2108;
+            box-shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
+        }
+
+        .card-box h1 {
+            margin: 0 0 6px;
+            font-size: 26px;
+            color: #bf360c;
+        }
+
+        .card-box p {
+            margin: 8px 0;
+            font-size: 14px;
+            line-height: 1.45;
+        }
+
+        .feature-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin: 14px 0 18px;
+            text-align: left;
+            font-size: 12px;
+        }
+
+        .feature-item {
+            background: rgba(255, 255, 255, 0.7);
+            border-radius: 10px;
+            padding: 8px 10px;
+            border: 1px solid rgba(230, 81, 0, 0.25);
+        }
+
+        #start-btn {
+            background: linear-gradient(135deg, #ff6f00, #e65100);
+            color: #fff;
+            border: none;
+            border-radius: 999px;
+            padding: 12px 32px;
+            font-size: 16px;
+            font-weight: 800;
+            cursor: pointer;
+            box-shadow: 0 6px 18px rgba(230, 81, 0, 0.45);
+        }
+
+        #start-btn:hover {
+            transform: scale(1.03);
+        }
+
+        @media (max-width: 720px) {
+            #minimap-wrap {
+                width: 108px;
+                height: 108px;
+                top: 8px;
+                left: 8px;
+            }
+
+            #top-right {
+                top: 8px;
+                right: 8px;
+            }
+
+            .pill {
+                font-size: 11px;
+                padding: 4px 9px;
+            }
+
+            .hud-btn {
+                font-size: 11px;
+                padding: 4px 8px;
+            }
+
+            #top-center {
+                top: 122px;
+                max-width: 90vw;
+            }
+
+            #controls-legend {
+                display: none;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <canvas id="game-canvas"></canvas>
+
+    <div id="hud">
+        <!-- Top Left Radar -->
+        <div id="minimap-wrap">
+            <canvas id="minimap" width="160" height="160"></canvas>
+            <div id="minimap-label">DHOLAKPUR</div>
+        </div>
+
+        <!-- Top Center Mission / Race Status -->
+        <div id="top-center">
+            <div id="mission-banner">
+                <div id="mission-title">Delivery Mission</div>
+                <div id="mission-sub">Reach the Royal Palace Gate</div>
+                <div id="mission-timer-bar">
+                    <div id="mission-timer-fill"></div>
+                </div>
+                <div id="mission-actions" class="hud-interactive">
+                    <button class="hud-btn" id="btn-cancel-activity">Cancel</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="toast">Collected Golden Laddoo!</div>
+
+        <!-- Top Right Stats & Controls -->
+        <div id="top-right">
+            <div class="stat-row">
+                <div class="pill" id="laddoo-pill"><span>🟡 Laddoos:</span><span class="accent" id="laddoo-count">0 /
+                        30</span></div>
+                <div class="pill" id="score-pill"><span>📦 Score:</span><span class="accent"
+                        id="delivery-score">0</span></div>
+                <div class="pill" id="best-lap-pill"><span>🏁 Best:</span><span class="accent"
+                        id="best-lap">--:--</span></div>
+                <div class="pill" id="speedo-pill"><span>🚙</span><span class="accent" id="speed-val">0 km/h</span>
+                </div>
+            </div>
+            <div class="btn-row hud-interactive">
+                <button class="hud-btn" id="btn-start-delivery" title="Start Sweet Delivery Mission">📦
+                    Delivery</button>
+                <button class="hud-btn" id="btn-cam-mode" title="Cycle Camera (C)">📷 Cam (C)</button>
+                <button class="hud-btn" id="btn-touch-toggle" title="Toggle Touch Controls">📱 Touch</button>
+                <button class="hud-btn" id="btn-sound-toggle" title="Toggle Sound">🔊 Sound</button>
+                <button class="hud-btn" id="btn-reset-pos" title="Reset Position (R)">↺ Reset (R)</button>
+            </div>
+        </div>
+
+        <!-- Bottom Center Contextual Prompts -->
+        <div id="bottom-center">
+            <div id="context-prompt" class="hud-interactive">Press E to Enter Jeep</div>
+            <div id="controls-legend">
+                Move: <b>WASD / Arrows</b> · Sprint: <b>Shift</b> · Jump: <b>Space</b> · Car: <b>E</b> · Horn: <b>H</b>
+                · Camera: <b>Drag / C</b> · Reset: <b>R</b>
+            </div>
+        </div>
+    </div>
+
+    <!-- Touch Controls Overlay -->
+    <div id="touch-controls">
+        <div id="look-zone"></div>
+        <div id="foot-touch">
+            <div id="joystick-base">
+                <div id="joystick-knob"></div>
+            </div>
+            <div class="touch-btn" id="btn-jump">JUMP</div>
+            <div class="touch-btn" id="btn-sprint">RUN</div>
+            <div class="touch-btn" id="btn-enter-car">ENTER<br>JEEP</div>
+        </div>
+        <div id="drive-touch">
+            <div class="touch-btn steer-btn" id="btn-steer-left">◀</div>
+            <div class="touch-btn steer-btn" id="btn-steer-right">▶</div>
+            <div class="touch-btn" id="btn-gas">GAS</div>
+            <div class="touch-btn" id="btn-brake">BRAKE</div>
+            <div class="touch-btn" id="btn-horn">HORN</div>
+            <div class="touch-btn" id="btn-exit-car">EXIT</div>
+        </div>
+    </div>
+
+    <!-- Welcome Overlay -->
+    <div id="intro-card">
+        <div class="card-box">
+            <h1>🏰 Dholakpur Village Explorer</h1>
+            <p>Explore a vibrant cartoon Indian village on foot or hop into the vintage open-top Jeep!</p>
+            <div class="feature-grid">
+                <div class="feature-item">🟡 <b>30 Golden Laddoos</b><br>Hidden on trails, bridges & rooftops</div>
+                <div class="feature-item">📦 <b>Sweet Deliveries</b><br>Visit the Market Stall or click Delivery</div>
+                <div class="feature-item">🏁 <b>Circuit Time-Trial</b><br>Drive under the Road Archway near Chowk</div>
+                <div class="feature-item">🎺 <b>Lively Village</b><br>Honk (H) to make chickens & villagers scatter!
+                </div>
+            </div>
+            <button id="start-btn">Start Exploring!</button>
+        </div>
+    </div>
+
+    <script type="module">
+        import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+        // =========================================================================
+        // 1. AUDIO SYNTHESIZER (Web Audio API - Zero external files)
+        // =========================================================================
+        const SoundFX = (() => {
+            let ctx = null;
+            let muted = false;
+
+            function ensureCtx() {
+                if (muted) return null;
+                if (!ctx) {
+                    const AC = window.AudioContext || window.webkitAudioContext;
+                    if (AC) ctx = new AC();
+                }
+                if (ctx && ctx.state === 'suspended') ctx.resume();
+                return ctx;
+            }
+
+            function tone(freq, dur, type = 'sine', gain = 0.12, delay = 0, slideTo = null) {
+                const c = ensureCtx();
+                if (!c) return;
+                const t = c.currentTime + delay;
+                const osc = c.createOscillator();
+                const g = c.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, t);
+                if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+                g.gain.setValueAtTime(0.001, t);
+                g.gain.exponentialRampToValueAtTime(gain, t + 0.015);
+                g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+                osc.connect(g);
+                g.connect(c.destination);
+                osc.start(t);
+                osc.stop(t + dur + 0.02);
+            }
+
+            return {
+                unlock: ensureCtx,
+                setMuted(m) { muted = m; },
+                isMuted() { return muted; },
+                chime() {
+                    tone(587.33, 0.14, 'triangle', 0.14, 0);
+                    tone(880, 0.22, 'triangle', 0.15, 0.08);
+                    tone(1174.66, 0.3, 'sine', 0.12, 0.16);
+                },
+                jump() {
+                    tone(220, 0.14, 'sine', 0.1, 0, 440);
+                },
+                horn() {
+                    tone(330, 0.14, 'sawtooth', 0.07, 0);
+                    tone(415, 0.22, 'sawtooth', 0.07, 0.08);
+                },
+                checkpoint() {
+                    tone(660, 0.12, 'triangle', 0.12, 0);
+                    tone(990, 0.18, 'triangle', 0.12, 0.09);
+                },
+                fanfare() {
+                    tone(523.25, 0.14, 'triangle', 0.14, 0);
+                    tone(659.25, 0.14, 'triangle', 0.14, 0.11);
+                    tone(783.99, 0.14, 'triangle', 0.14, 0.22);
+                    tone(1046.5, 0.38, 'triangle', 0.16, 0.33);
+                },
+                enterCar() {
+                    tone(160, 0.12, 'square', 0.06, 0, 260);
+                }
+            };
+        })();
+
+        // =========================================================================
+        // 2. WORLD MATH, ROAD NETWORK, RIVER & BRIDGES
+        // =========================================================================
+        const WORLD_HALF = 165;
+
+        // Winding river curve X(z)
+        function getRiverCenterX(z) {
+            return 28 + Math.sin(z * 0.032) * 18;
+        }
+
+        const BRIDGES = [
+            { id: 'north', x: getRiverCenterX(-46), z: -46, length: 34, width: 9.2, deckY: 0.72 },
+            { id: 'south', x: getRiverCenterX(54), z: 54, length: 34, width: 9.2, deckY: 0.72 }
+        ];
+
+        // Structured Village Road Polylines
+        const ROAD_PATHS = [
+            // Chowk -> North Bridge -> East Temple
+            [[0, 0], [-6, -24], [-8, -46], [28, -46], [52, -46], [74, -44]],
+            // East Bank Connector (North Bridge to South Bridge)
+            [[52, -46], [65, -16], [67, 22], [63, 54]],
+            // Chowk -> Race Arch -> South Bridge
+            [[0, 0], [0, 24], [12, 54], [28, 54], [63, 54]],
+            // Chowk -> Market Square -> South Loop
+            [[0, 0], [-22, 16], [-34, 30], [-56, 54], [-22, 62], [12, 54]],
+            // Chowk -> Royal Palace Hill
+            [[0, 0], [-22, -16], [-44, -36], [-62, -54], [-76, -64]],
+            // West Scenic Loop (Palace Slope -> Market)
+            [[-62, -54], [-72, -10], [-62, 24], [-34, 30]]
+        ];
+
+        function distToSegmentSq(px, pz, ax, az, bx, bz) {
+            const dx = bx - ax, dz = bz - az;
+            const l2 = dx * dx + dz * dz;
+            if (l2 === 0) return (px - ax) ** 2 + (pz - az) ** 2;
+            let t = ((px - ax) * dx + (pz - az) * dz) / l2;
+            t = Math.max(0, Math.min(1, t));
+            const cx = ax + t * dx, cz = az + t * dz;
+            return (px - cx) ** 2 + (pz - cz) ** 2;
+        }
+
+        function distToRoad(x, z) {
+            let minSq = Infinity;
+            for (const path of ROAD_PATHS) {
+                for (let i = 0; i < path.length - 1; i++) {
+                    const dSq = distToSegmentSq(x, z, path[i][0], path[i][1], path[i + 1][0], path[i + 1][1]);
+                    if (dSq < minSq) minSq = dSq;
+                }
+            }
+            return Math.sqrt(minSq);
+        }
+
+        // Terrain height (hills, palace plateau, river depression)
+        function getTerrainHeight(x, z) {
+            let h = 0;
+
+            // Subtle natural rolling meadow outside central chowk
+            const rCenter = Math.hypot(x, z);
+            if (rCenter > 22) {
+                h += (Math.sin(x * 0.045) * Math.cos(z * 0.045)) * 0.45 * Math.min(1, (rCenter - 22) / 30);
+            }
+
+            // Royal Palace Hill at (-76, -76)
+            const dPalace = Math.hypot(x + 76, z + 76);
+            if (dPalace <= 23) {
+                h = 7.2;
+            } else if (dPalace < 62) {
+                const t = (dPalace - 23) / 39;
+                const hill = 7.2 * 0.5 * (1 + Math.cos(Math.PI * t));
+                h = Math.max(h, hill);
+            }
+
+            // Small Temple Knoll at (78, -44)
+            const dTemple = Math.hypot(x - 78, z + 44);
+            if (dTemple < 24) {
+                const t = Math.max(0, (dTemple - 10) / 14);
+                h = Math.max(h, 1.4 * 0.5 * (1 + Math.cos(Math.PI * Math.min(1, t))));
+            }
+
+            // Perimeter framing hills (beyond 128 units)
+            const edgeDist = Math.max(Math.abs(x), Math.abs(z));
+            if (edgeDist > 126) {
+                const t = Math.min(1, (edgeDist - 126) / 38);
+                const rim = (t * t) * (18 + 5 * Math.sin(x * 0.07) * Math.cos(z * 0.07));
+                h += rim;
+            }
+
+            // River channel carve-out
+            const rx = getRiverCenterX(z);
+            const rDist = Math.abs(x - rx);
+            if (rDist < 15.5) {
+                const rt = Math.max(0, (rDist - 7.5) / 8.0);
+                const depth = -2.5 * 0.5 * (1 + Math.cos(Math.PI * Math.min(1, rt)));
+                h = Math.min(h, depth);
+            }
+
+            return h;
+        }
+
+        // Check if (x, z) is on a bridge deck or approach ramp
+        function getBridgeHeight(x, z) {
+            for (const b of BRIDGES) {
+                const halfL = b.length * 0.5;
+                const halfW = b.width * 0.5;
+                if (Math.abs(z - b.z) <= halfW && Math.abs(x - b.x) <= halfL + 4) {
+                    const dx = Math.abs(x - b.x);
+                    if (dx <= halfL - 5) {
+                        return b.deckY;
+                    } else {
+                        const rampT = 1 - Math.min(1, (dx - (halfL - 5)) / 9);
+                        const terrainY = getTerrainHeight(x, z);
+                        return Math.max(terrainY, b.deckY * rampT);
+                    }
+                }
+            }
+            return null;
+        }
+
+        // Walkable rooftop & ramp platforms
+        const WALKABLE_BOXES = []; // { minX, maxX, minZ, maxZ, y }
+        const WALKABLE_RAMPS = []; // { minX, maxX, minZ, maxZ, axis, dir, yLow, yHigh }
+
+        function getSurfaceHeight(x, z, currentY = 10) {
+            let y = getTerrainHeight(x, z);
+            const by = getBridgeHeight(x, z);
+            if (by !== null) y = Math.max(y, by);
+
+            for (const box of WALKABLE_BOXES) {
+                if (x >= box.minX && x <= box.maxX && z >= box.minZ && z <= box.maxZ) {
+                    if (currentY >= box.y - 0.85) y = Math.max(y, box.y);
+                }
+            }
+            for (const r of WALKABLE_RAMPS) {
+                if (x >= r.minX && x <= r.maxX && z >= r.minZ && z <= r.maxZ) {
+                    let t = 0;
+                    if (r.axis === 'x') {
+                        t = (x - r.minX) / (r.maxX - r.minX);
+                        if (r.dir < 0) t = 1 - t;
+                    } else {
+                        t = (z - r.minZ) / (r.maxZ - r.minZ);
+                        if (r.dir < 0) t = 1 - t;
+                    }
+                    const ry = r.yLow + (r.yHigh - r.yLow) * Math.max(0, Math.min(1, t));
+                    if (currentY >= ry - 1.1) y = Math.max(y, ry);
+                }
+            }
+            return y;
+        }
+
+        function isInDeepWater(x, z) {
+            if (getBridgeHeight(x, z) !== null) return false;
+            return getTerrainHeight(x, z) < -1.05;
+        }
+
+        // =========================================================================
+        // 3. SCENE, RENDERER, TOON GRADIENT & SKY
+        // =========================================================================
+        const canvas = document.getElementById('game-canvas');
+        const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+        const scene = new THREE.Scene();
+        scene.fog = new THREE.Fog(0xd8f0ff, 115, 275);
+
+        const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.25, 420);
+
+        // 4-band Toon Gradient Map
+        function makeToonGradient() {
+            const data = new Uint8Array([95, 150, 210, 255]);
+            const tex = new THREE.DataTexture(data, 4, 1, THREE.RedFormat);
+            tex.minFilter = THREE.NearestFilter;
+            tex.magFilter = THREE.NearestFilter;
+            tex.needsUpdate = true;
+            return tex;
+        }
+        const TOON_GRAD = makeToonGradient();
+        const matCache = new Map();
+        function toonMat(color, opts = {}) {
+            const key = `${color}_${opts.emissive || 0}_${opts.transparent || 0}_${opts.opacity || 1}_${opts.side || 0}`;
+            if (matCache.has(key)) return matCache.get(key);
+            const m = new THREE.MeshToonMaterial({
+                color,
+                gradientMap: TOON_GRAD,
+                emissive: opts.emissive || 0x000000,
+                emissiveIntensity: opts.emissiveIntensity || 0,
+                transparent: !!opts.transparent,
+                opacity: opts.opacity ?? 1,
+                side: opts.side ?? THREE.FrontSide
+            });
+            matCache.set(key, m);
+            return m;
+        }
+
+        // Warm Golden-Hour Lighting
+        const hemiLight = new THREE.HemisphereLight(0xffe8b8, 0x4b7b3e, 1.0);
+        scene.add(hemiLight);
+
+        const sunLight = new THREE.DirectionalLight(0xfff1c9, 1.55);
+        sunLight.position.set(75, 110, 55);
+        sunLight.castShadow = true;
+        sunLight.shadow.mapSize.set(2048, 2048);
+        sunLight.shadow.camera.near = 10;
+        sunLight.shadow.camera.far = 300;
+        const sc = 95;
+        sunLight.shadow.camera.left = -sc;
+        sunLight.shadow.camera.right = sc;
+        sunLight.shadow.camera.top = sc;
+        sunLight.shadow.camera.bottom = -sc;
+        sunLight.shadow.bias = -0.0005;
+        scene.add(sunLight);
+        scene.add(sunLight.target);
+
+        // Gradient Sky Dome + Sun + Fluffy Clouds
+        const skyGeo = new THREE.SphereGeometry(340, 24, 16);
+        const skyMat = new THREE.ShaderMaterial({
+            side: THREE.BackSide,
+            depthWrite: false,
+            uniforms: {
+                topColor: { value: new THREE.Color(0x2d8cff) },
+                midColor: { value: new THREE.Color(0x8fd8ff) },
+                botColor: { value: new THREE.Color(0xffe7b8) }
+            },
+            vertexShader: `
+        varying vec3 vPos;
+        void main() {
+          vPos = position;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+            fragmentShader: `
+        uniform vec3 topColor;
+        uniform vec3 midColor;
+        uniform vec3 botColor;
+        varying vec3 vPos;
+        void main() {
+          float h = normalize(vPos).y;
+          vec3 col = mix(botColor, midColor, smoothstep(-0.05, 0.25, h));
+          col = mix(col, topColor, smoothstep(0.25, 0.85, h));
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `
+        });
+        scene.add(new THREE.Mesh(skyGeo, skyMat));
+
+        // Sun orb
+        const sunOrb = new THREE.Mesh(
+            new THREE.SphereGeometry(12, 16, 12),
+            new THREE.MeshBasicMaterial({ color: 0xfff5ba })
+        );
+        sunOrb.position.set(170, 180, 120);
+        scene.add(sunOrb);
+
+        // Fluffy procedural clouds
+        const clouds = [];
+        const cloudMat = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: TOON_GRAD });
+        for (let i = 0; i < 22; i++) {
+            const g = new THREE.Group();
+            const puffs = 3 + (i % 3);
+            for (let p = 0; p < puffs; p++) {
+                const r = 4.5 + ((i * 7 + p * 3) % 4);
+                const m = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), cloudMat);
+                m.position.set((p - puffs * 0.5) * 4.8, Math.sin(p) * 1.4, (p % 2) * 2.2);
+                m.scale.set(1.3, 0.72, 1.0);
+                g.add(m);
+            }
+            g.position.set(-220 + (i * 47) % 440, 62 + (i % 5) * 8, -180 + ((i * 73) % 360));
+            scene.add(g);
+            clouds.push({ mesh: g, speed: 1.8 + (i % 4) * 0.65 });
+        }
+
+        // =========================================================================
+        // 4. TERRAIN MESH & ANIMATED RIVER WATER
+        // =========================================================================
+        function buildTerrain() {
+            const seg = 150;
+            const size = WORLD_HALF * 2;
+            const geo = new THREE.PlaneGeometry(size, size, seg, seg);
+            geo.rotateX(-Math.PI / 2);
+
+            const pos = geo.attributes.position;
+            const colors = new Float32Array(pos.count * 3);
+
+            const cGrass1 = new THREE.Color(0x63b848);
+            const cGrass2 = new THREE.Color(0x7ac956);
+            const cRoad = new THREE.Color(0xd2a467);
+            const cCobble = new THREE.Color(0xcab69b);
+            const cSand = new THREE.Color(0xebd292);
+            const cMud = new THREE.Color(0x9a754c);
+            const cHill = new THREE.Color(0x4f993d);
+            const tmp = new THREE.Color();
+
+            for (let i = 0; i < pos.count; i++) {
+                const x = pos.getX(i);
+                const z = pos.getZ(i);
+                const y = getTerrainHeight(x, z);
+                pos.setY(i, y);
+
+                const rx = getRiverCenterX(z);
+                const riverDist = Math.abs(x - rx);
+                const roadDist = distToRoad(x, z);
+                const chowkDist = Math.hypot(x, z);
+                const marketDist = Math.hypot(x + 31, z - 27);
+                const palaceCourtyard = Math.hypot(x + 76, z + 70);
+
+                // Base vibrant grass
+                const noise = 0.5 + 0.5 * Math.sin(x * 0.14) * Math.cos(z * 0.14);
+                tmp.copy(cGrass1).lerp(cGrass2, noise);
+
+                if (y > 8.5) tmp.lerp(cHill, Math.min(1, (y - 8.5) / 8));
+
+                // Central chowk cobblestones
+                if (chowkDist < 17.5) {
+                    const blend = 1 - Math.max(0, (chowkDist - 14.5) / 3);
+                    tmp.lerp(cCobble, blend);
+                }
+                // Market plaza cobbles
+                if (marketDist < 16) {
+                    const blend = 1 - Math.max(0, (marketDist - 12.5) / 3.5);
+                    tmp.lerp(cCobble, blend * 0.9);
+                }
+                // Palace courtyard stone
+                if (palaceCourtyard < 18 && y > 6.5) {
+                    const blend = 1 - Math.max(0, (palaceCourtyard - 15) / 3);
+                    tmp.lerp(cCobble, blend * 0.95);
+                }
+
+                // Dirt roads
+                if (roadDist < 5.6 && riverDist > 11.5) {
+                    const blend = 1 - Math.max(0, (roadDist - 3.6) / 2.0);
+                    tmp.lerp(cRoad, blend);
+                }
+
+                // Sandy riverbank & riverbed
+                if (riverDist < 15.5) {
+                    if (y < -1.1) {
+                        tmp.copy(cMud);
+                    } else {
+                        const blend = 1 - Math.max(0, (riverDist - 10.5) / 5.0);
+                        tmp.lerp(cSand, blend);
+                    }
+                }
+
+                colors[i * 3] = tmp.r;
+                colors[i * 3 + 1] = tmp.g;
+                colors[i * 3 + 2] = tmp.b;
+            }
+
+            geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+            geo.computeVertexNormals();
+
+            const mat = new THREE.MeshToonMaterial({
+                vertexColors: true,
+                gradientMap: TOON_GRAD
+            });
+            const mesh = new THREE.Mesh(geo, mat);
+            mesh.receiveShadow = true;
+            scene.add(mesh);
+        }
+        buildTerrain();
+
+        // Animated River Surface
+        let waterMesh, waterBasePos;
+        function buildRiver() {
+            const lenZ = WORLD_HALF * 2;
+            const geo = new THREE.PlaneGeometry(36, lenZ, 18, 120);
+            geo.rotateX(-Math.PI / 2);
+            const pos = geo.attributes.position;
+            for (let i = 0; i < pos.count; i++) {
+                const lx = pos.getX(i);
+                const lz = pos.getZ(i);
+                pos.setX(i, lx + getRiverCenterX(lz));
+                pos.setY(i, -0.58);
+            }
+            geo.computeVertexNormals();
+            waterBasePos = pos.array.slice();
+
+            const mat = new THREE.MeshToonMaterial({
+                color: 0x26b6e8,
+                gradientMap: TOON_GRAD,
+                transparent: true,
+                opacity: 0.84
+            });
+            waterMesh = new THREE.Mesh(geo, mat);
+            waterMesh.receiveShadow = true;
+            scene.add(waterMesh);
+        }
+        buildRiver();
+
+        // =========================================================================
+        // 5. COLLISION SYSTEM & WORLD PROPS / LANDMARKS
+        // =========================================================================
+        const colliders = []; // { type: 'circle', x, z, r } or { type: 'box', minX, maxX, minZ, maxZ }
+
+        function addCircleCollider(x, z, r) {
+            colliders.push({ type: 'circle', x, z, r });
+        }
+        function addBoxCollider(cx, cz, hw, hd) {
+            colliders.push({ type: 'box', minX: cx - hw, maxX: cx + hw, minZ: cz - hd, maxZ: cz + hd });
+        }
+
+        function resolveCollisions(pos, radius, isCar = false) {
+            // Keep inside playable valley bounds
+            const maxB = WORLD_HALF - 22;
+            pos.x = Math.max(-maxB, Math.min(maxB, pos.x));
+            pos.z = Math.max(-maxB, Math.min(maxB, pos.z));
+
+            for (const c of colliders) {
+                if (c.type === 'circle') {
+                    const dx = pos.x - c.x;
+                    const dz = pos.z - c.z;
+                    const minD = c.r + radius;
+                    const dSq = dx * dx + dz * dz;
+                    if (dSq < minD * minD && dSq > 0.00001) {
+                        const d = Math.sqrt(dSq);
+                        const push = minD - d;
+                        pos.x += (dx / d) * push;
+                        pos.z += (dz / d) * push;
+                    }
+                } else {
+                    // Ignore roof/box wall if player is standing ON TOP of the building roof
+                    if (!isCar && pos.y > 2.6) continue;
+                    const closestX = Math.max(c.minX, Math.min(pos.x, c.maxX));
+                    const closestZ = Math.max(c.minZ, Math.min(pos.z, c.maxZ));
+                    const dx = pos.x - closestX;
+                    const dz = pos.z - closestZ;
+                    const dSq = dx * dx + dz * dz;
+                    if (dSq < radius * radius) {
+                        if (dSq > 0.00001) {
+                            const d = Math.sqrt(dSq);
+                            const push = radius - d;
+                            pos.x += (dx / d) * push;
+                            pos.z += (dz / d) * push;
+                        } else {
+                            // Inside box fallback: push to nearest edge
+                            const penLeft = Math.abs(pos.x - c.minX);
+                            const penRight = Math.abs(c.maxX - pos.x);
+                            const penTop = Math.abs(pos.z - c.minZ);
+                            const penBot = Math.abs(c.maxZ - pos.z);
+                            const m = Math.min(penLeft, penRight, penTop, penBot);
+                            if (m === penLeft) pos.x = c.minX - radius;
+                            else if (m === penRight) pos.x = c.maxX + radius;
+                            else if (m === penTop) pos.z = c.minZ - radius;
+                            else pos.z = c.maxZ + radius;
+                        }
+                    }
+                }
+            }
+
+            // Prevent going into deep river water off bridges
+            if (isInDeepWater(pos.x, pos.z)) {
+                const rx = getRiverCenterX(pos.z);
+                const dir = pos.x >= rx ? 1 : -1;
+                pos.x = rx + dir * 10.6;
+            }
+        }
+
+        const buildingMapMarkers = []; // For minimap rendering
+
+        // Bridges builder
+        function buildBridges() {
+            const woodMat = toonMat(0x8d5524);
+            const plankMat = toonMat(0xa86b34);
+            const stoneMat = toonMat(0x9e9589);
+
+            for (const b of BRIDGES) {
+                const g = new THREE.Group();
+                g.position.set(b.x, 0, b.z);
+
+                // Main deck
+                const deck = new THREE.Mesh(new THREE.BoxGeometry(b.length - 8, 0.65, b.width), plankMat);
+                deck.position.y = b.deckY - 0.32;
+                deck.castShadow = true;
+                deck.receiveShadow = true;
+                g.add(deck);
+
+                // Approach ramps
+                for (const side of [-1, 1]) {
+                    const ramp = new THREE.Mesh(new THREE.BoxGeometry(8.6, 0.55, b.width), plankMat);
+                    ramp.position.set(side * ((b.length - 8) * 0.5 + 3.8), b.deckY * 0.5 - 0.25, 0);
+                    ramp.rotation.z = -side * 0.088;
+                    ramp.receiveShadow = true;
+                    g.add(ramp);
+                }
+
+                // Stone pillars in river
+                for (const px of [-9, 0, 9]) {
+                    for (const pz of [-b.width * 0.42, b.width * 0.42]) {
+                        const pil = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.75, 3.6, 8), stoneMat);
+                        pil.position.set(px, -1.1, pz);
+                        pil.castShadow = true;
+                        g.add(pil);
+                    }
+                }
+
+                // Wooden railings & posts
+                for (const rz of [-b.width * 0.46, b.width * 0.46]) {
+                    const rail = new THREE.Mesh(new THREE.BoxGeometry(b.length - 6, 0.22, 0.24), woodMat);
+                    rail.position.set(0, b.deckY + 0.9, rz);
+                    rail.castShadow = true;
+                    g.add(rail);
+
+                    for (let px = -12; px <= 12; px += 4) {
+                        const post = new THREE.Mesh(new THREE.BoxGeometry(0.32, 1.15, 0.32), woodMat);
+                        post.position.set(px, b.deckY + 0.52, rz);
+                        post.castShadow = true;
+                        g.add(post);
+                    }
+                    // Railing collision
+                    addBoxCollider(b.x, b.z + rz, (b.length - 6) * 0.5, 0.35);
+                }
+
+                scene.add(g);
+            }
+        }
+        buildBridges();
+
+        // Central Village Square (Chowk): Banyan Tree + Stone Well
+        function buildChowk() {
+            // Giant Banyan Tree at (-1, -3)
+            const bx = -1, bz = -3;
+            const banyan = new THREE.Group();
+            banyan.position.set(bx, 0, bz);
+
+            const trunkMat = toonMat(0x6d4c33);
+            const leafMat = toonMat(0x2e8b3c);
+            const leafLight = toonMat(0x41a648);
+
+            const trunk = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 2.4, 6.2, 10), trunkMat);
+            trunk.position.y = 3.1;
+            trunk.castShadow = true;
+            banyan.add(trunk);
+
+            // Aerial hanging roots
+            for (let i = 0; i < 8; i++) {
+                const ang = (i / 8) * Math.PI * 2;
+                const rad = 3.6 + (i % 2) * 1.4;
+                const root = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.22, 5.2, 6), trunkMat);
+                root.position.set(Math.cos(ang) * rad, 2.6, Math.sin(ang) * rad);
+                root.castShadow = true;
+                banyan.add(root);
+            }
+
+            // Stone platform around banyan
+            const plat = new THREE.Mesh(new THREE.CylinderGeometry(5.6, 6.0, 0.55, 16), toonMat(0xc4b092));
+            plat.position.y = 0.27;
+            plat.receiveShadow = true;
+            banyan.add(plat);
+
+            // Lush canopy spheres
+            const canopyCoords = [
+                [0, 7.8, 0, 5.5], [-4.2, 6.8, 1.5, 3.8], [4.0, 6.9, -1.6, 3.9],
+                [1.4, 7.2, 4.1, 3.7], [-1.8, 7.1, -3.8, 3.6], [0, 9.6, 0, 3.8]
+            ];
+            canopyCoords.forEach(([cx, cy, cz, cr], idx) => {
+                const sphere = new THREE.Mesh(new THREE.DodecahedronGeometry(cr, 1), idx % 2 === 0 ? leafMat : leafLight);
+                sphere.position.set(cx, cy, cz);
+                sphere.scale.y = 0.72;
+                sphere.castShadow = true;
+                banyan.add(sphere);
+            });
+            scene.add(banyan);
+            addCircleCollider(bx, bz, 5.8);
+
+            // Stone Well at (8.5, -5.5)
+            const wx = 8.5, wz = -5.5;
+            const well = new THREE.Group();
+            well.position.set(wx, 0, wz);
+            const rim = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 1.9, 1.15, 14), toonMat(0xa59a8a));
+            rim.position.y = 0.58;
+            rim.castShadow = true;
+            well.add(rim);
+            const waterInner = new THREE.Mesh(new THREE.CircleGeometry(1.35, 14), toonMat(0x249fd6));
+            waterInner.rotation.x = -Math.PI / 2;
+            waterInner.position.y = 0.95;
+            well.add(waterInner);
+            for (const px of [-1.45, 1.45]) {
+                const post = new THREE.Mesh(new THREE.BoxGeometry(0.22, 2.3, 0.22), trunkMat);
+                post.position.set(px, 1.8, 0);
+                post.castShadow = true;
+                well.add(post);
+            }
+            const roof = new THREE.Mesh(new THREE.ConeGeometry(2.3, 1.2, 4), toonMat(0xd3543a));
+            roof.position.y = 3.3;
+            roof.rotation.y = Math.PI / 4;
+            roof.castShadow = true;
+            well.add(roof);
+            scene.add(well);
+            addCircleCollider(wx, wz, 2.1);
+        }
+        buildChowk();
+
+        // Royal Palace / Fortress on the NW Hill (-76, -84)
+        const palaceFlags = [];
+        function buildRoyalPalace() {
+            const px = -76, pz = -86;
+            const baseY = getTerrainHeight(px, pz);
+            const g = new THREE.Group();
+            g.position.set(px, baseY, pz);
+
+            const wallMat = toonMat(0xf5d6a1);
+            const trimMat = toonMat(0xd96b43);
+            const domeMat = toonMat(0xffc947);
+            const gateMat = toonMat(0x6e3b1e);
+
+            // Central Keep
+            const keep = new THREE.Mesh(new THREE.BoxGeometry(20, 10.5, 14), wallMat);
+            keep.position.set(0, 5.25, 0);
+            keep.castShadow = true;
+            keep.receiveShadow = true;
+            g.add(keep);
+
+            // Upper Balcony tier
+            const upper = new THREE.Mesh(new THREE.BoxGeometry(12, 4.5, 9), wallMat);
+            upper.position.set(0, 12.5, -1);
+            upper.castShadow = true;
+            g.add(upper);
+
+            // Central Grand Onion Dome
+            const dome = new THREE.Mesh(new THREE.SphereGeometry(3.6, 14, 10), domeMat);
+            dome.position.set(0, 16.5, -1);
+            dome.scale.set(1, 1.15, 1);
+            dome.castShadow = true;
+            g.add(dome);
+            const spire = new THREE.Mesh(new THREE.ConeGeometry(0.45, 2.6, 8), domeMat);
+            spire.position.set(0, 21, -1);
+            g.add(spire);
+
+            // Corner Fortress Towers + Chhatri Domes
+            for (const tx of [-10.5, 10.5]) {
+                for (const tz of [-7, 7]) {
+                    const tow = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.6, 12.5, 10), wallMat);
+                    tow.position.set(tx, 6.25, tz);
+                    tow.castShadow = true;
+                    g.add(tow);
+
+                    const cap = new THREE.Mesh(new THREE.SphereGeometry(2.3, 12, 8), trimMat);
+                    cap.position.set(tx, 13.0, tz);
+                    cap.castShadow = true;
+                    g.add(cap);
+
+                    // Fluttering Flag
+                    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 3.2, 6), gateMat);
+                    pole.position.set(tx, 16.2, tz);
+                    g.add(pole);
+                    const flag = new THREE.Mesh(new THREE.BoxGeometry(2.0, 1.0, 0.08), toonMat(0xff6f00));
+                    flag.position.set(tx + 1.0, 17.2, tz);
+                    g.add(flag);
+                    palaceFlags.push(flag);
+                }
+            }
+
+            // Grand Arched Entrance Doorway facing south (+Z)
+            const door = new THREE.Mesh(new THREE.BoxGeometry(5.0, 6.2, 1.2), gateMat);
+            door.position.set(0, 3.1, 6.8);
+            g.add(door);
+
+            // Courtyard Low Side Walls
+            for (const sx of [-12, 12]) {
+                const cWall = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2.4, 15), wallMat);
+                cWall.position.set(sx, 1.2, 14);
+                cWall.castShadow = true;
+                g.add(cWall);
+                addBoxCollider(px + sx, pz + 14, 1.0, 7.6);
+            }
+
+            scene.add(g);
+            addBoxCollider(px, pz, 12.2, 9.2);
+            buildingMapMarkers.push({ x: px, z: pz, w: 24, h: 18, color: '#ffb300' });
+        }
+        buildRoyalPalace();
+
+        // Small Temple on East Bank Knoll (78, -44)
+        function buildTemple() {
+            const tx = 82, tz = -44;
+            const baseY = getTerrainHeight(tx, tz);
+            const g = new THREE.Group();
+            g.position.set(tx, baseY, tz);
+
+            const stone = toonMat(0xf5e3c3);
+            const saffron = toonMat(0xf47b20);
+            const gold = toonMat(0xffca28);
+
+            const plinth = new THREE.Mesh(new THREE.BoxGeometry(9.5, 1.2, 9.5), stone);
+            plinth.position.y = 0.6;
+            plinth.castShadow = true;
+            plinth.receiveShadow = true;
+            g.add(plinth);
+
+            const sanctum = new THREE.Mesh(new THREE.BoxGeometry(6.2, 4.2, 6.2), stone);
+            sanctum.position.y = 3.3;
+            sanctum.castShadow = true;
+            g.add(sanctum);
+
+            // Stepped Shikhara Tower
+            for (let i = 0; i < 4; i++) {
+                const w = 5.4 - i * 1.1;
+                const tier = new THREE.Mesh(new THREE.BoxGeometry(w, 1.25, w), i % 2 === 0 ? saffron : stone);
+                tier.position.y = 6.0 + i * 1.2;
+                tier.castShadow = true;
+                g.add(tier);
+            }
+            const kalash = new THREE.Mesh(new THREE.SphereGeometry(0.7, 10, 8), gold);
+            kalash.position.y = 11.2;
+            g.add(kalash);
+
+            // Entrance doorway facing west (-X)
+            const door = new THREE.Mesh(new THREE.BoxGeometry(0.6, 2.8, 2.2), toonMat(0x5d3018));
+            door.position.set(-3.0, 2.6, 0);
+            g.add(door);
+
+            scene.add(g);
+            addBoxCollider(tx, tz, 4.9, 4.9);
+            buildingMapMarkers.push({ x: tx, z: tz, w: 10, h: 10, color: '#ff7043' });
+        }
+        buildTemple();
+
+        // Market Square with 6 Colorful Cloth Canopies & Delivery Mission Stall
+        let deliveryBoardMesh;
+        const DELIVERY_STALL_POS = new THREE.Vector3(-22, 0, 18);
+        function buildMarket() {
+            const stalls = [
+                { x: -30, z: 22, rot: 0.35, canopy: 0xff5252 },
+                { x: -38, z: 26, rot: 0.55, canopy: 0x26c6da },
+                { x: -39, z: 36, rot: 1.4, canopy: 0xffca28 },
+                { x: -29, z: 37, rot: 2.8, canopy: 0xab47bc },
+                { x: -24, z: 31, rot: -1.3, canopy: 0x66bb6a },
+                { x: -33, z: 16, rot: 0.1, canopy: 0xff7043 }
+            ];
+            const woodMat = toonMat(0x7c4a21);
+            const tableMat = toonMat(0xc48a4e);
+
+            for (const s of stalls) {
+                const g = new THREE.Group();
+                g.position.set(s.x, getTerrainHeight(s.x, s.z), s.z);
+                g.rotation.y = s.rot;
+
+                const counter = new THREE.Mesh(new THREE.BoxGeometry(3.6, 1.0, 1.6), tableMat);
+                counter.position.y = 0.5;
+                counter.castShadow = true;
+                g.add(counter);
+
+                for (const px of [-1.6, 1.6]) {
+                    for (const pz of [-0.65, 0.65]) {
+                        const p = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 2.7, 6), woodMat);
+                        p.position.set(px, 1.35, pz);
+                        g.add(p);
+                    }
+                }
+                const roof = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.22, 2.5), toonMat(s.canopy));
+                roof.position.y = 2.75;
+                roof.rotation.x = 0.14;
+                roof.castShadow = true;
+                g.add(roof);
+
+                // Fruit/Sweet baskets
+                for (const bx of [-0.9, 0, 0.9]) {
+                    const basket = new THREE.Mesh(new THREE.SphereGeometry(0.38, 8, 6), toonMat(bx === 0 ? 0xffc107 : 0xe53935));
+                    basket.position.set(bx, 1.2, 0);
+                    g.add(basket);
+                }
+
+                scene.add(g);
+                addCircleCollider(s.x, s.z, 2.0);
+                buildingMapMarkers.push({ x: s.x, z: s.z, w: 4, h: 4, color: '#ec407a' });
+            }
+
+            // Glowing Delivery Stall / Mission Board at (-22, 18)
+            const ds = new THREE.Group();
+            ds.position.copy(DELIVERY_STALL_POS);
+            const post1 = new THREE.Mesh(new THREE.BoxGeometry(0.25, 3.0, 0.25), woodMat);
+            post1.position.set(-1.3, 1.5, 0);
+            const post2 = post1.clone();
+            post2.position.x = 1.3;
+            ds.add(post1, post2);
+
+            const board = new THREE.Mesh(
+                new THREE.BoxGeometry(2.8, 1.6, 0.25),
+                toonMat(0xffd54f, { emissive: 0xffa000, emissiveIntensity: 0.45 })
+            );
+            board.position.set(0, 2.2, 0);
+            board.castShadow = true;
+            ds.add(board);
+
+            const ring = new THREE.Mesh(
+                new THREE.RingGeometry(2.2, 2.6, 24),
+                new THREE.MeshBasicMaterial({ color: 0xffd54f, side: THREE.DoubleSide, transparent: true, opacity: 0.75 })
+            );
+            ring.rotation.x = -Math.PI / 2;
+            ring.position.y = 0.08;
+            ds.add(ring);
+            deliveryBoardMesh = ring;
+
+            scene.add(ds);
+            addCircleCollider(DELIVERY_STALL_POS.x, DELIVERY_STALL_POS.z, 1.6);
+        }
+        buildMarket();
+
+        // 28+ Stylized Indian Village Huts & Houses
+        const rooftopPositions = []; // Store 4 rooftop coordinates for golden laddoos
+        const houseList = [];
+
+        function createHouse(x, z, rotY, variant, hasRamp = false) {
+            const y = getTerrainHeight(x, z);
+            const g = new THREE.Group();
+            g.position.set(x, y, z);
+            g.rotation.y = rotY;
+
+            const wallColors = [0xf7e7ce, 0xf2c98a, 0xffd5c2, 0xd8f3dc, 0xe8dff5, 0xffe599];
+            const roofColors = [0xd45b38, 0xc24929, 0xd99b43, 0xb84a39];
+            const wCol = wallColors[variant % wallColors.length];
+            const rCol = roofColors[variant % roofColors.length];
+            const wallMat = toonMat(wCol);
+            const roofMat = toonMat(rCol);
+            const woodMat = toonMat(0x6e4220);
+
+            if (variant % 3 === 0 && !hasRamp) {
+                // Round mud & thatch hut
+                const rad = 2.6 + (variant % 2) * 0.5;
+                const body = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad * 1.06, 2.8, 12), wallMat);
+                body.position.y = 1.4;
+                body.castShadow = true;
+                body.receiveShadow = true;
+                g.add(body);
+
+                const thatch = new THREE.Mesh(new THREE.ConeGeometry(rad + 0.9, 2.4, 12), toonMat(0xd4a24e));
+                thatch.position.y = 3.9;
+                thatch.castShadow = true;
+                g.add(thatch);
+
+                const door = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.9, 0.25), woodMat);
+                door.position.set(0, 0.95, rad);
+                g.add(door);
+
+                // Clay matka pot beside door
+                const pot = new THREE.Mesh(new THREE.SphereGeometry(0.36, 8, 8), toonMat(0xb85c38));
+                pot.position.set(1.2, 0.36, rad - 0.1);
+                g.add(pot);
+
+                addCircleCollider(x, z, rad + 0.35);
+                buildingMapMarkers.push({ x, z, w: rad * 2, h: rad * 2, color: '#e67e22' });
+            } else {
+                // Rectangular plaster house with terracotta roof & veranda
+                const w = hasRamp ? 6.0 : (4.8 + (variant % 3) * 0.8);
+                const d = hasRamp ? 5.2 : (4.2 + (variant % 2) * 0.8);
+                const h = hasRamp ? 2.9 : (3.0 + (variant % 2) * 0.5);
+
+                const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wallMat);
+                body.position.y = h * 0.5;
+                body.castShadow = true;
+                body.receiveShadow = true;
+                g.add(body);
+
+                if (hasRamp) {
+                    // Flat walkable terrace roof with parapet trim
+                    const roofSlab = new THREE.Mesh(new THREE.BoxGeometry(w + 0.5, 0.32, d + 0.5), roofMat);
+                    roofSlab.position.y = h + 0.16;
+                    roofSlab.castShadow = true;
+                    roofSlab.receiveShadow = true;
+                    g.add(roofSlab);
+
+                    const roofTopY = y + h + 0.32;
+                    // Axis-aligned house for crisp ramp & roof collision
+                    WALKABLE_BOXES.push({
+                        minX: x - (w * 0.5 + 0.25),
+                        maxX: x + (w * 0.5 + 0.25),
+                        minZ: z - (d * 0.5 + 0.25),
+                        maxZ: z + (d * 0.5 + 0.25),
+                        y: roofTopY
+                    });
+
+                    // Wooden Ramp + Crates attached on +X side
+                    const rampLen = 4.6;
+                    const rampW = 1.8;
+                    const rampMesh = new THREE.Mesh(new THREE.BoxGeometry(rampLen, 0.25, rampW), toonMat(0xa86b34));
+                    const slopeAngle = Math.atan2(h + 0.32, rampLen - 0.4);
+                    rampMesh.position.set(w * 0.5 + rampLen * 0.5 - 0.2, (h + 0.32) * 0.5, 0);
+                    rampMesh.rotation.z = -slopeAngle;
+                    rampMesh.castShadow = true;
+                    rampMesh.receiveShadow = true;
+                    g.add(rampMesh);
+
+                    // Crate supports under ramp
+                    const crate = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.2, 1.2), toonMat(0x8d5524));
+                    crate.position.set(w * 0.5 + 1.1, 0.6, 0);
+                    crate.castShadow = true;
+                    g.add(crate);
+
+                    WALKABLE_RAMPS.push({
+                        minX: x + w * 0.5 - 0.2,
+                        maxX: x + w * 0.5 + rampLen,
+                        minZ: z - rampW * 0.55,
+                        maxZ: z + rampW * 0.55,
+                        axis: 'x',
+                        dir: -1, // higher toward -x (house edge)
+                        yLow: y,
+                        yHigh: roofTopY
+                    });
+
+                    rooftopPositions.push(new THREE.Vector3(x, roofTopY + 1.0, z));
+                } else {
+                    // Sloped pitched terracotta roof
+                    const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.max(w, d) * 0.78, 2.0, 4), roofMat);
+                    roof.position.y = h + 1.0;
+                    roof.rotation.y = Math.PI / 4;
+                    roof.castShadow = true;
+                    g.add(roof);
+                }
+
+                // Door & windows
+                const door = new THREE.Mesh(new THREE.BoxGeometry(1.15, 2.0, 0.18), woodMat);
+                door.position.set(0, 1.0, d * 0.5 + 0.05);
+                g.add(door);
+
+                for (const wx of [-w * 0.28, w * 0.28]) {
+                    if (Math.abs(wx) > 0.9) {
+                        const win = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.75, 0.16), toonMat(0x4e342e));
+                        win.position.set(wx, h * 0.58, d * 0.5 + 0.05);
+                        g.add(win);
+                    }
+                }
+
+                // Veranda pillars
+                for (const vx of [-w * 0.35, w * 0.35]) {
+                    const pil = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, h, 6), woodMat);
+                    pil.position.set(vx, h * 0.5, d * 0.5 + 0.9);
+                    g.add(pil);
+                }
+
+                if (hasRamp) {
+                    addBoxCollider(x, z, w * 0.5 + 0.2, d * 0.5 + 0.2);
+                } else {
+                    addCircleCollider(x, z, Math.max(w, d) * 0.58);
+                }
+                buildingMapMarkers.push({ x, z, w, h: d, color: '#d35400' });
+            }
+
+            scene.add(g);
+            houseList.push({ x, z });
+        }
+
+        function populateHouses() {
+            // 4 Rooftop-Laddoo houses (axis-aligned for clean ramps)
+            createHouse(-16, -24, 0, 1, true);
+            createHouse(18, 22, 0, 2, true);
+            createHouse(-50, 10, 0, 4, true);
+            createHouse(55, 10, 0, 5, true);
+
+            // Curated village clusters (26 more houses = 30 total!)
+            const candidates = [
+                // Chowk & Inner Village
+                [15, -16], [-18, 4], [14, 7], [-14, 34], [2, 42], [-18, -42],
+                // Market & West Cluster
+                [-48, 32], [-44, 48], [-58, 40], [-68, 12], [-76, 28], [-64, 58],
+                // South Cluster
+                [-36, 74], [-14, 76], [8, 72], [24, 70], [-4, -22], [6, -34],
+                // East Riverside Hamlet & Temple Neighborhood
+                [52, -26], [48, -8], [52, 26], [78, 12], [82, 34], [76, -12], [64, -64], [92, -26],
+                // North Farmsteads
+                [-36, -58], [-44, -18]
+            ];
+
+            candidates.forEach(([hx, hz], idx) => {
+                // Ensure no overlap with roads, river, or existing houses
+                if (distToRoad(hx, hz) < 7.2) return;
+                if (Math.abs(hx - getRiverCenterX(hz)) < 16.5) return;
+                let overlap = false;
+                for (const h of houseList) {
+                    if (Math.hypot(hx - h.x, hz - h.z) < 9.5) { overlap = true; break; }
+                }
+                if (overlap) return;
+                const rot = ((idx * 1.37) % (Math.PI * 2));
+                createHouse(hx, hz, rot, idx + 3, false);
+            });
+        }
+        populateHouses();
+
+        // Instanced Foliage: Mango Trees, Palm Trees, Bushes, Rocks & Fences
+        const treePositions = [];
+        function populateFoliage() {
+            const trunkGeo = new THREE.CylinderGeometry(0.32, 0.5, 3.2, 7);
+            const canopyGeo = new THREE.DodecahedronGeometry(2.3, 1);
+            const palmTrunkGeo = new THREE.CylinderGeometry(0.22, 0.38, 6.0, 7);
+            const palmTopGeo = new THREE.ConeGeometry(2.6, 1.8, 6);
+            const bushGeo = new THREE.DodecahedronGeometry(1.05, 0);
+
+            const mangoMat = toonMat(0x2f8f3b);
+            const mangoTrunkMat = toonMat(0x6e4726);
+            const palmLeafMat = toonMat(0x47a83c);
+            const palmTrunkMat = toonMat(0x8a613a);
+            const bushMat = toonMat(0x4cb043);
+
+            const mangoCoords = [];
+            const palmCoords = [];
+            const bushCoords = [];
+
+            // Deterministic pseudo-random generator
+            let seed = 4219;
+            function rand() {
+                seed = (seed * 16807) % 2147483647;
+                return (seed - 1) / 2147483646;
+            }
+
+            for (let i = 0; i < 240; i++) {
+                const x = (rand() * 2 - 1) * 135;
+                const z = (rand() * 2 - 1) * 135;
+                const rDist = Math.abs(x - getRiverCenterX(z));
+                if (distToRoad(x, z) < 7.5) continue;
+                if (Math.hypot(x, z) < 20) continue;
+                if (Math.hypot(x + 76, z + 82) < 25) continue; // Palace courtyard
+                if (Math.hypot(x + 31, z - 28) < 18) continue; // Market
+                if (Math.hypot(x - 82, z + 44) < 13) continue; // Temple
+                if (rDist < 12.2) continue;
+
+                let closeHouse = false;
+                for (const h of houseList) {
+                    if (Math.hypot(x - h.x, z - h.z) < 7.5) { closeHouse = true; break; }
+                }
+                if (closeHouse) continue;
+
+                const y = getTerrainHeight(x, z);
+                if (rDist < 18.5) {
+                    palmCoords.push({ x, y, z, s: 0.85 + rand() * 0.4 });
+                    addCircleCollider(x, z, 0.65);
+                    treePositions.push({ x, z });
+                } else if (i % 3 !== 0) {
+                    mangoCoords.push({ x, y, z, s: 0.85 + rand() * 0.45 });
+                    addCircleCollider(x, z, 0.8);
+                    treePositions.push({ x, z });
+                } else {
+                    bushCoords.push({ x, y, z, s: 0.7 + rand() * 0.7 });
+                }
+            }
+
+            // Instanced Mango Trees
+            const mTrunks = new THREE.InstancedMesh(trunkGeo, mangoTrunkMat, mangoCoords.length);
+            const mCanopies = new THREE.InstancedMesh(canopyGeo, mangoMat, mangoCoords.length);
+            mTrunks.castShadow = true;
+            mCanopies.castShadow = true;
+            const dummy = new THREE.Object3D();
+
+            mangoCoords.forEach((c, idx) => {
+                dummy.position.set(c.x, c.y + 1.5 * c.s, c.z);
+                dummy.scale.set(c.s, c.s, c.s);
+                dummy.rotation.set(0, idx, 0);
+                dummy.updateMatrix();
+                mTrunks.setMatrixAt(idx, dummy.matrix);
+
+                dummy.position.set(c.x, c.y + 3.8 * c.s, c.z);
+                dummy.scale.set(c.s * 1.15, c.s * 0.9, c.s * 1.15);
+                dummy.updateMatrix();
+                mCanopies.setMatrixAt(idx, dummy.matrix);
+            });
+            scene.add(mTrunks, mCanopies);
+
+            // Instanced Palm Trees
+            const pTrunks = new THREE.InstancedMesh(palmTrunkGeo, palmTrunkMat, palmCoords.length);
+            const pTops = new THREE.InstancedMesh(palmTopGeo, palmLeafMat, palmCoords.length);
+            pTrunks.castShadow = true;
+            pTops.castShadow = true;
+
+            palmCoords.forEach((c, idx) => {
+                dummy.position.set(c.x, c.y + 2.9 * c.s, c.z);
+                dummy.scale.set(c.s, c.s, c.s);
+                dummy.rotation.set(0.06, idx * 1.1, 0.05);
+                dummy.updateMatrix();
+                pTrunks.setMatrixAt(idx, dummy.matrix);
+
+                dummy.position.set(c.x, c.y + 5.9 * c.s, c.z);
+                dummy.scale.set(c.s * 1.1, c.s, c.s * 1.1);
+                dummy.updateMatrix();
+                pTops.setMatrixAt(idx, dummy.matrix);
+            });
+            scene.add(pTrunks, pTops);
+
+            // Instanced Bushes
+            const bushes = new THREE.InstancedMesh(bushGeo, bushMat, bushCoords.length);
+            bushCoords.forEach((c, idx) => {
+                dummy.position.set(c.x, c.y + 0.5 * c.s, c.z);
+                dummy.scale.set(c.s * 1.2, c.s * 0.8, c.s * 1.2);
+                dummy.rotation.set(0, idx, 0);
+                dummy.updateMatrix();
+                bushes.setMatrixAt(idx, dummy.matrix);
+            });
+            scene.add(bushes);
+        }
+        populateFoliage();
+
+        // =========================================================================
+        // 6. STYLIZED PLAYER CHARACTER & VINTAGE CARTOON JEEP
+        // =========================================================================
+        function buildPlayerMesh() {
+            const g = new THREE.Group();
+            const skin = toonMat(0xe09f70);
+            const vest = toonMat(0xff6f00);
+            const dhoti = toonMat(0xfff3e0);
+            const hair = toonMat(0x261a12);
+            const band = toonMat(0xe53935);
+
+            const torso = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.78, 0.42), vest);
+            torso.position.y = 1.15;
+            torso.castShadow = true;
+            g.add(torso);
+
+            const waist = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.36, 0.4), dhoti);
+            waist.position.y = 0.68;
+            g.add(waist);
+
+            const head = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 10), skin);
+            head.position.y = 1.82;
+            head.castShadow = true;
+            g.add(head);
+
+            const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.33, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), hair);
+            hairCap.position.y = 1.86;
+            g.add(hairCap);
+
+            const headband = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.08, 12), band);
+            headband.position.y = 1.9;
+            g.add(headband);
+
+            const armGeo = new THREE.BoxGeometry(0.2, 0.62, 0.2);
+            const armL = new THREE.Mesh(armGeo, skin);
+            armL.position.set(-0.46, 1.15, 0);
+            armL.castShadow = true;
+            const armR = armL.clone();
+            armR.position.x = 0.46;
+            g.add(armL, armR);
+
+            const legGeo = new THREE.BoxGeometry(0.24, 0.56, 0.24);
+            const legL = new THREE.Mesh(legGeo, dhoti);
+            legL.position.set(-0.18, 0.28, 0);
+            legL.castShadow = true;
+            const legR = legL.clone();
+            legR.position.x = 0.18;
+            g.add(legL, legR);
+
+            g.userData = { armL, armR, legL, legR, head };
+            return g;
+        }
+
+        const playerMesh = buildPlayerMesh();
+        scene.add(playerMesh);
+
+        const player = {
+            pos: new THREE.Vector3(-4, 0, 12),
+            velY: 0,
+            yaw: 0,
+            grounded: true,
+            inCar: false,
+            radius: 0.48,
+            walkAnim: 0
+        };
+
+        // Vintage Cartoon Open-Top Jeep
+        function buildJeepMesh() {
+            const root = new THREE.Group();
+            const bodyGroup = new THREE.Group(); // Suspended chassis for bounce/pitch/roll
+            root.add(bodyGroup);
+
+            const yellow = toonMat(0xffb300);
+            const red = toonMat(0xd84315);
+            const dark = toonMat(0x2b2623);
+            const seatMat = toonMat(0x795548);
+            const glass = toonMat(0xb3e5fc, { transparent: true, opacity: 0.55 });
+            const chrome = toonMat(0xeceff1);
+
+            // Lower chassis
+            const chassis = new THREE.Mesh(new THREE.BoxGeometry(2.25, 0.72, 4.1), yellow);
+            chassis.position.y = 0.78;
+            chassis.castShadow = true;
+            chassis.receiveShadow = true;
+            bodyGroup.add(chassis);
+
+            // Red hood stripe & fenders
+            const hood = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.55, 1.35), red);
+            hood.position.set(0, 1.15, 1.25);
+            hood.castShadow = true;
+            bodyGroup.add(hood);
+
+            // Front bumper & grille
+            const bumper = new THREE.Mesh(new THREE.BoxGeometry(2.35, 0.24, 0.28), chrome);
+            bumper.position.set(0, 0.56, 2.12);
+            bodyGroup.add(bumper);
+
+            // Headlights
+            for (const hx of [-0.72, 0.72]) {
+                const hl = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.12, 10), toonMat(0xfff9c4, { emissive: 0xffe082, emissiveIntensity: 0.6 }));
+                hl.rotation.x = Math.PI / 2;
+                hl.position.set(hx, 1.0, 2.06);
+                bodyGroup.add(hl);
+            }
+
+            // Open cabin sides & seats
+            const seat = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.5, 0.9), seatMat);
+            seat.position.set(0, 1.15, -0.15);
+            bodyGroup.add(seat);
+            const seatBack = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.65, 0.22), seatMat);
+            seatBack.position.set(0, 1.5, -0.55);
+            bodyGroup.add(seatBack);
+
+            // Windshield frame
+            const wsFrame = new THREE.Mesh(new THREE.BoxGeometry(1.95, 0.75, 0.1), red);
+            wsFrame.position.set(0, 1.72, 0.58);
+            wsFrame.rotation.x = -0.18;
+            bodyGroup.add(wsFrame);
+            const wsGlass = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.55, 0.12), glass);
+            wsGlass.position.set(0, 1.72, 0.58);
+            wsGlass.rotation.x = -0.18;
+            bodyGroup.add(wsGlass);
+
+            // Rollbar
+            const roll = new THREE.Mesh(new THREE.TorusGeometry(0.85, 0.07, 6, 12, Math.PI), dark);
+            roll.position.set(0, 1.38, -0.95);
+            bodyGroup.add(roll);
+
+            // Spare tire on rear
+            const spare = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.26, 14), dark);
+            spare.rotation.x = Math.PI / 2;
+            spare.position.set(0, 1.05, -2.12);
+            bodyGroup.add(spare);
+
+            // Delivery Sweet Crate in Rear Cargo Bed (visible during Delivery Missions!)
+            const crateGroup = new THREE.Group();
+            const crateBox = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.55, 0.85), toonMat(0xa86b34));
+            crateBox.castShadow = true;
+            crateGroup.add(crateBox);
+            for (const lx of [-0.28, 0, 0.28]) {
+                const lad = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), toonMat(0xffca28, { emissive: 0xffa000, emissiveIntensity: 0.4 }));
+                lad.position.set(lx, 0.34, 0);
+                crateGroup.add(lad);
+            }
+            crateGroup.position.set(0, 1.38, -1.35);
+            crateGroup.visible = false;
+            bodyGroup.add(crateGroup);
+
+            // 4 Wheels (with front steering pivots)
+            const wheelGeo = new THREE.CylinderGeometry(0.46, 0.46, 0.34, 14);
+            wheelGeo.rotateZ(Math.PI / 2);
+            const rimGeo = new THREE.CylinderGeometry(0.24, 0.24, 0.36, 10);
+            rimGeo.rotateZ(Math.PI / 2);
+
+            const wheels = [];
+            const wheelCoords = [
+                { x: -1.16, z: 1.35, front: true },
+                { x: 1.16, z: 1.35, front: true },
+                { x: -1.16, z: -1.35, front: false },
+                { x: 1.16, z: -1.35, front: false }
+            ];
+            for (const wc of wheelCoords) {
+                const pivot = new THREE.Group();
+                pivot.position.set(wc.x, 0.46, wc.z);
+                const tire = new THREE.Mesh(wheelGeo, dark);
+                tire.castShadow = true;
+                const hub = new THREE.Mesh(rimGeo, chrome);
+                pivot.add(tire, hub);
+                root.add(pivot);
+                wheels.push({ pivot, tire, hub, front: wc.front });
+            }
+
+            root.userData = { bodyGroup, wheels, crateGroup };
+            return root;
+        }
+
+        const jeepMesh = buildJeepMesh();
+        scene.add(jeepMesh);
+
+        const car = {
+            pos: new THREE.Vector3(-8, 0, 11),
+            yaw: 0.35,
+            speed: 0,
+            steerAngle: 0,
+            radius: 1.65,
+            wheelSpin: 0
+        };
+
+        // =========================================================================
+        // 7. PARTICLES (Dust & Sparkle Bursts)
+        // =========================================================================
+        const particles = [];
+        const dustGeo = new THREE.SphereGeometry(0.28, 6, 6);
+        const sparkleGeo = new THREE.OctahedronGeometry(0.2, 0);
+
+        function spawnDust(x, y, z) {
+            const m = new THREE.Mesh(dustGeo, new THREE.MeshBasicMaterial({ color: 0xe6cca0, transparent: true, opacity: 0.72 }));
+            m.position.set(x, y + 0.2, z);
+            scene.add(m);
+            particles.push({
+                mesh: m,
+                vx: (Math.random() - 0.5) * 1.4,
+                vy: 0.8 + Math.random() * 0.9,
+                vz: (Math.random() - 0.5) * 1.4,
+                life: 0.55,
+                maxLife: 0.55,
+                grow: 1.8
+            });
+        }
+
+        function spawnSparkleBurst(pos, color = 0xffd54f, count = 16) {
+            for (let i = 0; i < count; i++) {
+                const m = new THREE.Mesh(sparkleGeo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 1 }));
+                m.position.copy(pos);
+                scene.add(m);
+                const ang = (i / count) * Math.PI * 2;
+                const spd = 2.5 + Math.random() * 3.5;
+                particles.push({
+                    mesh: m,
+                    vx: Math.cos(ang) * spd,
+                    vy: 2.5 + Math.random() * 3.5,
+                    vz: Math.sin(ang) * spd,
+                    life: 0.75,
+                    maxLife: 0.75,
+                    grow: -0.6,
+                    gravity: 8
+                });
+            }
+        }
+
+        function updateParticles(dt) {
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.life -= dt;
+                if (p.life <= 0) {
+                    scene.remove(p.mesh);
+                    p.mesh.material.dispose();
+                    particles.splice(i, 1);
+                    continue;
+                }
+                if (p.gravity) p.vy -= p.gravity * dt;
+                p.mesh.position.x += p.vx * dt;
+                p.mesh.position.y += p.vy * dt;
+                p.mesh.position.z += p.vz * dt;
+                p.mesh.rotation.y += dt * 4;
+                const t = p.life / p.maxLife;
+                p.mesh.material.opacity = t;
+                const s = Math.max(0.1, 1 + (1 - t) * p.grow);
+                p.mesh.scale.setScalar(s);
+            }
+        }
+
+        // =========================================================================
+        // 8. ROAMING VILLAGE NPCs & ANIMALS
+        // =========================================================================
+        const npcs = [];
+        const animals = [];
+
+        function spawnVillagers() {
+            const outfitColors = [0xe91e63, 0x9c27b0, 0x00bcd4, 0xff9800, 0x4caf50, 0x3f51b5, 0xf44336];
+            const skinMat = toonMat(0xd69668);
+
+            for (let i = 0; i < 14; i++) {
+                const g = new THREE.Group();
+                const col = toonMat(outfitColors[i % outfitColors.length]);
+                const lowerCol = toonMat(i % 2 === 0 ? 0xfff8e1 : 0x5c6bc0);
+
+                const body = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.36, 0.95, 8), col);
+                body.position.y = 0.95;
+                body.castShadow = true;
+                g.add(body);
+
+                const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), skinMat);
+                head.position.y = 1.62;
+                head.castShadow = true;
+                g.add(head);
+
+                if (i % 3 === 0) {
+                    const turban = new THREE.Mesh(new THREE.TorusGeometry(0.21, 0.08, 6, 10), toonMat(0xffca28));
+                    turban.rotation.x = Math.PI / 2;
+                    turban.position.y = 1.76;
+                    g.add(turban);
+                }
+
+                const armL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.5, 0.14), skinMat);
+                armL.position.set(-0.34, 1.0, 0);
+                const armR = armL.clone();
+                armR.position.x = 0.34;
+                g.add(armL, armR);
+
+                const legL = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.48, 0.16), lowerCol);
+                legL.position.set(-0.12, 0.24, 0);
+                const legR = legL.clone();
+                legR.position.x = 0.12;
+                g.add(legL, legR);
+
+                // Place near roads, chowk, or market
+                const path = ROAD_PATHS[i % ROAD_PATHS.length];
+                const pt = path[i % path.length];
+                const x = pt[0] + (Math.sin(i * 3) * 4);
+                const z = pt[1] + (Math.cos(i * 3) * 4);
+                g.position.set(x, getSurfaceHeight(x, z), z);
+                scene.add(g);
+
+                npcs.push({
+                    mesh: g,
+                    armL, armR, legL, legR,
+                    yaw: i * 1.1,
+                    speed: 1.7 + (i % 3) * 0.35,
+                    vy: 0,
+                    scaredTimer: 0,
+                    phase: i * 0.7,
+                    turnTimer: 2 + (i % 4)
+                });
+            }
+        }
+
+        function spawnAnimals() {
+            for (let i = 0; i < 8; i++) {
+                const g = new THREE.Group();
+                const isChicken = i < 4;
+                if (isChicken) {
+                    const body = new THREE.Mesh(new THREE.SphereGeometry(0.26, 8, 8), toonMat(i % 2 === 0 ? 0xffffff : 0xffe0b2));
+                    body.scale.set(0.9, 0.85, 1.2);
+                    body.position.y = 0.32;
+                    body.castShadow = true;
+                    const comb = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.14, 0.18), toonMat(0xe53935));
+                    comb.position.set(0, 0.56, 0.16);
+                    const beak = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.16, 5), toonMat(0xff9800));
+                    beak.rotation.x = Math.PI / 2;
+                    beak.position.set(0, 0.42, 0.34);
+                    g.add(body, comb, beak);
+                } else {
+                    // Stylized village cow
+                    const coat = toonMat(i % 2 === 0 ? 0xf5f5f5 : 0xc99c6b);
+                    const body = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.68, 1.35), coat);
+                    body.position.y = 0.75;
+                    body.castShadow = true;
+                    const head = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.45, 0.5), coat);
+                    head.position.set(0, 1.02, 0.8);
+                    const hornL = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.24, 5), toonMat(0x5d4037));
+                    hornL.position.set(-0.18, 1.3, 0.82);
+                    const hornR = hornL.clone();
+                    hornR.position.x = 0.18;
+                    g.add(body, head, hornL, hornR);
+                }
+
+                const angle = (i / 8) * Math.PI * 2;
+                const rad = 18 + (i % 3) * 14;
+                let ax = Math.cos(angle) * rad;
+                let az = Math.sin(angle) * rad;
+                if (Math.abs(ax - getRiverCenterX(az)) < 15) ax -= 24;
+                g.position.set(ax, getTerrainHeight(ax, az), az);
+                scene.add(g);
+
+                animals.push({
+                    mesh: g,
+                    isChicken,
+                    yaw: angle,
+                    speed: isChicken ? 1.5 : 0.9,
+                    vy: 0,
+                    scaredTimer: 0,
+                    turnTimer: 2 + i * 0.5,
+                    phase: i
+                });
+            }
+        }
+        spawnVillagers();
+        spawnAnimals();
+
+        function triggerHonkReaction(origin, range = 22) {
+            let reacted = 0;
+            for (const list of [npcs, animals]) {
+                for (const a of list) {
+                    const d = a.mesh.position.distanceTo(origin);
+                    if (d < range) {
+                        a.scaredTimer = 2.2;
+                        a.vy = 4.2 + Math.random() * 1.8;
+                        a.yaw = Math.atan2(a.mesh.position.x - origin.x, a.mesh.position.z - origin.z);
+                        reacted++;
+                    }
+                }
+            }
+            if (reacted > 0) showToast('🎺 Beep Beep! Villagers scattered!');
+        }
+
+        function updateLivingEntities(dt) {
+            const carThreatPos = player.inCar ? car.pos : null;
+
+            for (const n of npcs) {
+                n.turnTimer -= dt;
+                if (n.scaredTimer > 0) n.scaredTimer -= dt;
+
+                // Steer away from approaching car
+                if (carThreatPos && Math.abs(car.speed) > 2.5) {
+                    const dx = n.mesh.position.x - carThreatPos.x;
+                    const dz = n.mesh.position.z - carThreatPos.z;
+                    const d = Math.hypot(dx, dz);
+                    if (d < 8.5) {
+                        n.scaredTimer = Math.max(n.scaredTimer, 1.2);
+                        if (n.vy === 0) n.vy = 3.2;
+                        n.yaw = Math.atan2(dx, dz);
+                    }
+                }
+
+                if (n.turnTimer <= 0 && n.scaredTimer <= 0) {
+                    n.turnTimer = 2.5 + Math.random() * 3.5;
+                    n.yaw += (Math.random() - 0.5) * 1.4;
+                }
+
+                const spd = n.scaredTimer > 0 ? n.speed * 2.7 : n.speed;
+                const prevX = n.mesh.position.x, prevZ = n.mesh.position.z;
+                n.mesh.position.x += Math.sin(n.yaw) * spd * dt;
+                n.mesh.position.z += Math.cos(n.yaw) * spd * dt;
+
+                // Keep away from edges & river
+                if (Math.hypot(n.mesh.position.x, n.mesh.position.z) > 110 || isInDeepWater(n.mesh.position.x, n.mesh.position.z)) {
+                    n.mesh.position.x = prevX;
+                    n.mesh.position.z = prevZ;
+                    n.yaw += Math.PI * 0.75;
+                }
+                resolveCollisions(n.mesh.position, 0.45);
+                if (Math.hypot(n.mesh.position.x - prevX, n.mesh.position.z - prevZ) < 0.005) {
+                    n.yaw += 1.2;
+                }
+
+                const gY = getSurfaceHeight(n.mesh.position.x, n.mesh.position.z, n.mesh.position.y);
+                if (n.vy > 0 || n.mesh.position.y > gY) {
+                    n.vy -= 18 * dt;
+                    n.mesh.position.y += n.vy * dt;
+                    if (n.mesh.position.y <= gY) {
+                        n.mesh.position.y = gY;
+                        n.vy = 0;
+                    }
+                } else {
+                    n.mesh.position.y = gY;
+                }
+
+                n.mesh.rotation.y = n.yaw;
+                n.phase += dt * spd * 3.5;
+                const sw = Math.sin(n.phase) * 0.55;
+                n.armL.rotation.x = sw;
+                n.armR.rotation.x = -sw;
+                n.legL.rotation.x = -sw;
+                n.legR.rotation.x = sw;
+            }
+
+            for (const a of animals) {
+                a.turnTimer -= dt;
+                if (a.scaredTimer > 0) a.scaredTimer -= dt;
+
+                if (carThreatPos && Math.abs(car.speed) > 2.0) {
+                    const d = a.mesh.position.distanceTo(carThreatPos);
+                    if (d < 8.0) {
+                        a.scaredTimer = 1.5;
+                        if (a.vy === 0) a.vy = a.isChicken ? 4.5 : 2.2;
+                        a.yaw = Math.atan2(a.mesh.position.x - carThreatPos.x, a.mesh.position.z - carThreatPos.z);
+                    }
+                }
+
+                if (a.turnTimer <= 0 && a.scaredTimer <= 0) {
+                    a.turnTimer = 2 + Math.random() * 4;
+                    a.yaw += (Math.random() - 0.5) * 2.0;
+                }
+
+                const spd = a.scaredTimer > 0 ? a.speed * 3.0 : a.speed;
+                const px = a.mesh.position.x, pz = a.mesh.position.z;
+                a.mesh.position.x += Math.sin(a.yaw) * spd * dt;
+                a.mesh.position.z += Math.cos(a.yaw) * spd * dt;
+                if (Math.hypot(a.mesh.position.x, a.mesh.position.z) > 105 || isInDeepWater(a.mesh.position.x, a.mesh.position.z)) {
+                    a.mesh.position.x = px;
+                    a.mesh.position.z = pz;
+                    a.yaw += Math.PI * 0.8;
+                }
+                resolveCollisions(a.mesh.position, a.isChicken ? 0.35 : 0.75);
+
+                const gY = getTerrainHeight(a.mesh.position.x, a.mesh.position.z);
+                if (a.vy > 0 || a.mesh.position.y > gY) {
+                    a.vy -= 18 * dt;
+                    a.mesh.position.y += a.vy * dt;
+                    if (a.mesh.position.y <= gY) {
+                        a.mesh.position.y = gY;
+                        a.vy = 0;
+                    }
+                } else {
+                    a.mesh.position.y = gY + (a.isChicken ? Math.abs(Math.sin(a.phase)) * 0.08 : 0);
+                }
+                a.phase += dt * spd * 6;
+                a.mesh.rotation.y = a.yaw;
+            }
+        }
+
+        // =========================================================================
+        // 9. 30 COLLECTIBLE GOLDEN LADDOOS
+        // =========================================================================
+        const laddoos = [];
+        let laddooCollected = 0;
+
+        function spawnLaddoos() {
+            const coords = [
+                // 4 Rooftops
+                ...rooftopPositions.map(p => [p.x, p.z, p.y]),
+                // Chowk & Well & Banyan
+                [0, 8], [10, -8], [-11, -10],
+                // Bridges & Riverside Trails
+                [BRIDGES[0].x, BRIDGES[0].z, BRIDGES[0].deckY + 1.0],
+                [BRIDGES[1].x, BRIDGES[1].z, BRIDGES[1].deckY + 1.0],
+                [18, -22], [20, 12], [38, 28], [32, -68], [46, 82],
+                // Market & West Loop
+                [-28, 26], [-36, 33], [-48, 44], [-68, 8], [-64, -22], [-22, 62],
+                // Royal Palace Hill & Courtyard
+                [-52, -44], [-70, -68], [-82, -70], [-65, -78], [-88, -78],
+                // East Temple & East Hamlet
+                [56, -46], [76, -44], [67, 0], [66, 36], [80, -24]
+            ];
+
+            const goldMat = toonMat(0xffd54f, { emissive: 0xffa000, emissiveIntensity: 0.65 });
+            const haloMat = new THREE.MeshBasicMaterial({ color: 0xffe082, transparent: true, opacity: 0.4, side: THREE.DoubleSide });
+
+            coords.slice(0, 30).forEach((c, idx) => {
+                const g = new THREE.Group();
+                const x = c[0], z = c[1];
+                const y = c.length === 3 ? c[2] : (getSurfaceHeight(x, z, 20) + 1.05);
+
+                const sphere = new THREE.Mesh(new THREE.SphereGeometry(0.52, 12, 10), goldMat);
+                sphere.castShadow = true;
+                g.add(sphere);
+
+                // Little festive garnish dot
+                const dot = new THREE.Mesh(new THREE.SphereGeometry(0.14, 6, 6), toonMat(0xe53935));
+                dot.position.y = 0.48;
+                g.add(dot);
+
+                const ring = new THREE.Mesh(new THREE.RingGeometry(0.68, 0.85, 16), haloMat);
+                ring.rotation.x = Math.PI / 2;
+                g.add(ring);
+
+                g.position.set(x, y, z);
+                scene.add(g);
+                laddoos.push({ mesh: g, baseY: y, collected: false, phase: idx * 0.4 });
+            });
+        }
+        spawnLaddoos();
+
+        // =========================================================================
+        // 10. DELIVERY MINI-MISSIONS & CIRCUIT TIME-TRIAL RACE
+        // =========================================================================
+        // Floating 3D Target Beacon + Player Waypoint Arrow
+        const beaconGroup = new THREE.Group();
+        const beaconBeam = new THREE.Mesh(
+            new THREE.CylinderGeometry(1.4, 2.2, 18, 16, 1, true),
+            new THREE.MeshBasicMaterial({ color: 0xffd54f, transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false })
+        );
+        beaconBeam.position.y = 9;
+        const beaconRing = new THREE.Mesh(
+            new THREE.RingGeometry(2.6, 3.3, 24),
+            new THREE.MeshBasicMaterial({ color: 0xffca28, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
+        );
+        beaconRing.rotation.x = -Math.PI / 2;
+        beaconRing.position.y = 0.14;
+        beaconGroup.add(beaconBeam, beaconRing);
+        beaconGroup.visible = false;
+        scene.add(beaconGroup);
+
+        // Floating directional arrow above player/car
+        const dirArrow = new THREE.Mesh(
+            new THREE.ConeGeometry(0.42, 1.1, 6),
+            new THREE.MeshBasicMaterial({ color: 0xffc107 })
+        );
+        dirArrow.rotation.x = Math.PI / 2;
+        const dirArrowPivot = new THREE.Group();
+        dirArrowPivot.add(dirArrow);
+        dirArrowPivot.visible = false;
+        scene.add(dirArrowPivot);
+
+        // Race Start/Finish Archway on main road near (0, 22)
+        const RACE_ARCH_POS = new THREE.Vector3(0, 0, 22);
+        function buildRaceArch() {
+            const g = new THREE.Group();
+            g.position.copy(RACE_ARCH_POS);
+            const poleMat = toonMat(0xd84315);
+            const bannerMat = toonMat(0xffd54f, { emissive: 0xff8f00, emissiveIntensity: 0.3 });
+
+            for (const px of [-4.6, 4.6]) {
+                const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.32, 6.2, 8), poleMat);
+                pole.position.set(px, 3.1, 0);
+                pole.castShadow = true;
+                g.add(pole);
+            }
+            const topBar = new THREE.Mesh(new THREE.BoxGeometry(10.0, 1.35, 0.55), bannerMat);
+            topBar.position.set(0, 5.7, 0);
+            topBar.castShadow = true;
+            g.add(topBar);
+
+            // Checkered accents
+            for (let i = -4; i <= 4; i++) {
+                const sq = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.8, 0.4, 0.62),
+                    toonMat((i + 4) % 2 === 0 ? 0x212121 : 0xffffff)
+                );
+                sq.position.set(i * 1.0, 5.15, 0);
+                g.add(sq);
+            }
+
+            const startPad = new THREE.Mesh(
+                new THREE.PlaneGeometry(8.5, 2.2),
+                new THREE.MeshBasicMaterial({ color: 0xffca28, transparent: true, opacity: 0.45, side: THREE.DoubleSide })
+            );
+            startPad.rotation.x = -Math.PI / 2;
+            startPad.position.y = 0.08;
+            g.add(startPad);
+            scene.add(g);
+        }
+        buildRaceArch();
+
+        // 10-Checkpoint Circuit Route
+        const RACE_CHECKPOINTS = [
+            new THREE.Vector3(12, 0, 54),
+            new THREE.Vector3(46, 0.7, 54),   // Across South Bridge
+            new THREE.Vector3(67, 0, 22),     // East Bank
+            new THREE.Vector3(65, 0, -16),
+            new THREE.Vector3(52, 0, -46),    // Near Temple
+            new THREE.Vector3(10, 0.7, -46),  // Across North Bridge
+            new THREE.Vector3(-44, 1.3, -36), // Climbing Palace Slope
+            new THREE.Vector3(-72, 6.2, -60), // Royal Palace Loop
+            new THREE.Vector3(-62, 0, 24),    // West Loop to Market
+            new THREE.Vector3(0, 0, 22)       // Finish Archway!
+        ];
+        RACE_CHECKPOINTS.forEach((cp, i) => {
+            if (i !== 1 && i !== 5) cp.y = getSurfaceHeight(cp.x, cp.z, 20);
+        });
+
+        const cpActiveRing = new THREE.Mesh(
+            new THREE.TorusGeometry(4.4, 0.35, 10, 28),
+            new THREE.MeshBasicMaterial({ color: 0x00e676, transparent: true, opacity: 0.85 })
+        );
+        cpActiveRing.visible = false;
+        scene.add(cpActiveRing);
+
+        const cpPreviewRing = new THREE.Mesh(
+            new THREE.TorusGeometry(4.0, 0.22, 8, 24),
+            new THREE.MeshBasicMaterial({ color: 0x80d8ff, transparent: true, opacity: 0.35 })
+        );
+        cpPreviewRing.visible = false;
+        scene.add(cpPreviewRing);
+
+        // Delivery Locations
+        const DELIVERY_TARGETS = [
+            { name: 'Royal Palace Gate', pos: new THREE.Vector3(-76, 7.2, -65), time: 65 },
+            { name: 'East Hilltop Temple', pos: new THREE.Vector3(74, getTerrainHeight(74, -44), -44), time: 60 },
+            { name: 'South Riverside Hamlet', pos: new THREE.Vector3(64, 0, 52), time: 55 },
+            { name: 'Central Banyan Chowk', pos: new THREE.Vector3(5, 0, 5), time: 45 },
+            { name: 'West Orchard Farm', pos: new THREE.Vector3(-68, 0, 12), time: 50 }
+        ];
+
+        let deliveryScore = 0;
+        let bestLapTime = null;
+        try {
+            const saved = localStorage.getItem('dholakpur_best_lap');
+            if (saved) bestLapTime = parseFloat(saved);
+        } catch (_) { }
+
+        const activity = {
+            mode: 'none', // 'none' | 'delivery' | 'race'
+            targetIdx: 0,
+            timer: 0,
+            maxTimer: 60,
+            raceStartCooldown: 0
+        };
+
+        function startDeliveryMission(forcedIdx = null) {
+            let idx = forcedIdx !== null ? forcedIdx : Math.floor(Math.random() * DELIVERY_TARGETS.length);
+            if (idx === activity.targetIdx && DELIVERY_TARGETS.length > 1) idx = (idx + 1) % DELIVERY_TARGETS.length;
+            const target = DELIVERY_TARGETS[idx];
+
+            activity.mode = 'delivery';
+            activity.targetIdx = idx;
+            activity.timer = target.time;
+            activity.maxTimer = target.time;
+
+            beaconGroup.position.copy(target.pos);
+            beaconGroup.visible = true;
+            cpActiveRing.visible = false;
+            cpPreviewRing.visible = false;
+            jeepMesh.userData.crateGroup.visible = true;
+
+            SoundFX.checkpoint();
+            showToast(`📦 Deliver Sweets to ${target.name}!`);
+            updateHUDActivity();
+        }
+
+        function startTimeTrial() {
+            activity.mode = 'race';
+            activity.targetIdx = 0;
+            activity.timer = 0;
+            activity.raceStartCooldown = 2.0;
+
+            beaconGroup.visible = false;
+            jeepMesh.userData.crateGroup.visible = false;
+            updateRaceRings();
+            SoundFX.fanfare();
+            showToast('🏁 Circuit Time-Trial Started! Go!');
+            updateHUDActivity();
+        }
+
+        function cancelActivity() {
+            activity.mode = 'none';
+            beaconGroup.visible = false;
+            cpActiveRing.visible = false;
+            cpPreviewRing.visible = false;
+            dirArrowPivot.visible = false;
+            jeepMesh.userData.crateGroup.visible = false;
+            updateHUDActivity();
+        }
+
+        function updateRaceRings() {
+            const cur = RACE_CHECKPOINTS[activity.targetIdx];
+            const next = RACE_CHECKPOINTS[(activity.targetIdx + 1) % RACE_CHECKPOINTS.length];
+            cpActiveRing.position.set(cur.x, cur.y + 3.6, cur.z);
+            cpActiveRing.lookAt(next.x, cur.y + 3.6, next.z);
+            cpActiveRing.visible = true;
+
+            if (activity.targetIdx < RACE_CHECKPOINTS.length - 1) {
+                const after = RACE_CHECKPOINTS[(activity.targetIdx + 2) % RACE_CHECKPOINTS.length];
+                cpPreviewRing.position.set(next.x, next.y + 3.6, next.z);
+                cpPreviewRing.lookAt(after.x, next.y + 3.6, after.z);
+                cpPreviewRing.visible = true;
+            } else {
+                cpPreviewRing.visible = false;
+            }
+        }
+
+        // =========================================================================
+        // 11. INPUT, TOUCH CONTROLS & CAMERA SYSTEM
+        // =========================================================================
+        const keys = {};
+        const touchState = {
+            enabled: ('ontouchstart' in window) || (navigator.maxTouchPoints > 0),
+            joyX: 0,
+            joyY: 0,
+            sprint: false,
+            jumpPressed: false,
+            steerLeft: false,
+            steerRight: false,
+            gas: false,
+            brake: false
+        };
+
+        const camState = {
+            yaw: 0,
+            pitch: 0.32,
+            dist: 8.0,
+            autoFollow: true,
+            modeIndex: 0 // 0: Normal Follow, 1: Wide/Far, 2: Free Orbit
+        };
+
+        const activePos = () => (player.inCar ? car.pos : player.pos);
+
+        window.addEventListener('keydown', (e) => {
+            const k = e.code;
+            keys[k] = true;
+            if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(k)) e.preventDefault();
+
+            if (k === 'KeyE') toggleEnterExitCar();
+            if (k === 'KeyH' && player.inCar) {
+                SoundFX.horn();
+                triggerHonkReaction(car.pos);
+            }
+            if (k === 'KeyC') cycleCameraMode();
+            if (k === 'KeyR') resetPosition();
+        });
+        window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+        // Mouse-drag camera rotation on canvas
+        let isDragging = false, lastMX = 0, lastMY = 0;
+        canvas.addEventListener('mousedown', (e) => {
+            isDragging = true;
+            lastMX = e.clientX;
+            lastMY = e.clientY;
+        });
+        window.addEventListener('mousemove', (e) => {
+            if (!isDragging) return;
+            const dx = e.clientX - lastMX;
+            const dy = e.clientY - lastMY;
+            lastMX = e.clientX;
+            lastMY = e.clientY;
+            camState.yaw -= dx * 0.0055;
+            camState.pitch = Math.max(0.08, Math.min(1.15, camState.pitch + dy * 0.0045));
+        });
+        window.addEventListener('mouseup', () => { isDragging = false; });
+        canvas.addEventListener('wheel', (e) => {
+            camState.dist = Math.max(5.0, Math.min(20.0, camState.dist + e.deltaY * 0.01));
+        }, { passive: true });
+
+        // Touch Controls Setup
+        const touchWrap = document.getElementById('touch-controls');
+        const joyBase = document.getElementById('joystick-base');
+        const joyKnob = document.getElementById('joystick-knob');
+        const lookZone = document.getElementById('look-zone');
+
+        function syncTouchVisibility() {
+            touchWrap.classList.toggle('active', touchState.enabled);
+            touchWrap.classList.toggle('driving', player.inCar);
+            document.getElementById('btn-touch-toggle').classList.toggle('active', touchState.enabled);
+        }
+        syncTouchVisibility();
+
+        let joyTouchId = null;
+        joyBase.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            SoundFX.unlock();
+            joyTouchId = e.changedTouches[0].identifier;
+            updateJoystick(e.changedTouches[0]);
+        }, { passive: false });
+        window.addEventListener('touchmove', (e) => {
+            for (const t of e.changedTouches) {
+                if (t.identifier === joyTouchId) {
+                    updateJoystick(t);
+                } else if (t.identifier === lookTouchId) {
+                    const dx = t.clientX - lookLastX;
+                    const dy = t.clientY - lookLastY;
+                    lookLastX = t.clientX;
+                    lookLastY = t.clientY;
+                    camState.yaw -= dx * 0.0065;
+                    camState.pitch = Math.max(0.08, Math.min(1.15, camState.pitch + dy * 0.005));
+                }
+            }
+        }, { passive: false });
+        window.addEventListener('touchend', (e) => {
+            for (const t of e.changedTouches) {
+                if (t.identifier === joyTouchId) {
+                    joyTouchId = null;
+                    touchState.joyX = 0;
+                    touchState.joyY = 0;
+                    joyKnob.style.transform = 'translate(0px, 0px)';
+                }
+                if (t.identifier === lookTouchId) lookTouchId = null;
+            }
+        });
+
+        function updateJoystick(touch) {
+            const rect = joyBase.getBoundingClientRect();
+            const cx = rect.left + rect.width * 0.5;
+            const cy = rect.top + rect.height * 0.5;
+            const maxR = rect.width * 0.38;
+            let dx = touch.clientX - cx;
+            let dy = touch.clientY - cy;
+            const dist = Math.hypot(dx, dy);
+            if (dist > maxR) {
+                dx = (dx / dist) * maxR;
+                dy = (dy / dist) * maxR;
+            }
+            joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+            touchState.joyX = dx / maxR;
+            touchState.joyY = dy / maxR;
+        }
+
+        let lookTouchId = null, lookLastX = 0, lookLastY = 0;
+        lookZone.addEventListener('touchstart', (e) => {
+            if (e.target !== lookZone) return;
+            lookTouchId = e.changedTouches[0].identifier;
+            lookLastX = e.changedTouches[0].clientX;
+            lookLastY = e.changedTouches[0].clientY;
+        }, { passive: true });
+
+        function bindTouchBtn(id, onDown, onUp) {
+            const el = document.getElementById(id);
+            const down = (e) => { e.preventDefault(); SoundFX.unlock(); el.classList.add('pressed'); onDown(); };
+            const up = (e) => { e.preventDefault(); el.classList.remove('pressed'); if (onUp) onUp(); };
+            el.addEventListener('touchstart', down, { passive: false });
+            el.addEventListener('touchend', up, { passive: false });
+            el.addEventListener('touchcancel', up, { passive: false });
+            el.addEventListener('mousedown', down);
+            el.addEventListener('mouseup', up);
+            el.addEventListener('mouseleave', up);
+        }
+
+        bindTouchBtn('btn-jump', () => { touchState.jumpPressed = true; }, () => { touchState.jumpPressed = false; });
+        bindTouchBtn('btn-sprint', () => { touchState.sprint = true; }, () => { touchState.sprint = false; });
+        bindTouchBtn('btn-enter-car', () => toggleEnterExitCar());
+        bindTouchBtn('btn-exit-car', () => toggleEnterExitCar());
+        bindTouchBtn('btn-steer-left', () => { touchState.steerLeft = true; }, () => { touchState.steerLeft = false; });
+        bindTouchBtn('btn-steer-right', () => { touchState.steerRight = true; }, () => { touchState.steerRight = false; });
+        bindTouchBtn('btn-gas', () => { touchState.gas = true; }, () => { touchState.gas = false; });
+        bindTouchBtn('btn-brake', () => { touchState.brake = true; }, () => { touchState.brake = false; });
+        bindTouchBtn('btn-horn', () => {
+            if (player.inCar) { SoundFX.horn(); triggerHonkReaction(car.pos); }
+        });
+
+        // =========================================================================
+        // 12. HUD, MINIMAP & ACTIONS
+        // =========================================================================
+        const minimapCanvas = document.getElementById('minimap');
+        const mmCtx = minimapCanvas.getContext('2d');
+        const toastEl = document.getElementById('toast');
+        const promptEl = document.getElementById('context-prompt');
+        let toastTimer = 0;
+
+        function showToast(msg) {
+            toastEl.textContent = msg;
+            toastEl.classList.add('show');
+            toastTimer = 2.6;
+        }
+
+        function formatTime(sec) {
+            const m = Math.floor(sec / 60);
+            const s = Math.floor(sec % 60);
+            const ms = Math.floor((sec % 1) * 10);
+            return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}.${ms}`;
+        }
+
+        function updateHUDStats() {
+            document.getElementById('laddoo-count').textContent = `${laddooCollected} / 30`;
+            document.getElementById('delivery-score').textContent = deliveryScore;
+            document.getElementById('best-lap').textContent = bestLapTime ? formatTime(bestLapTime) : '--:--';
+        }
+        updateHUDStats();
+
+        function updateHUDActivity() {
+            const banner = document.getElementById('mission-banner');
+            const title = document.getElementById('mission-title');
+            const sub = document.getElementById('mission-sub');
+            const fill = document.getElementById('mission-timer-fill');
+
+            if (activity.mode === 'none') {
+                banner.classList.remove('visible');
+                return;
+            }
+            banner.classList.add('visible');
+
+            if (activity.mode === 'delivery') {
+                const target = DELIVERY_TARGETS[activity.targetIdx];
+                const dist = Math.round(activePos().distanceTo(target.pos));
+                title.textContent = `📦 Delivery: ${target.name}`;
+                sub.textContent = `Time: ${Math.ceil(activity.timer)}s  ·  Distance: ${dist}m`;
+                fill.style.width = `${Math.max(0, (activity.timer / activity.maxTimer) * 100)}%`;
+            } else if (activity.mode === 'race') {
+                const cp = RACE_CHECKPOINTS[activity.targetIdx];
+                const dist = Math.round(activePos().distanceTo(cp));
+                title.textContent = `🏁 Time Trial — CP ${activity.targetIdx + 1} / ${RACE_CHECKPOINTS.length}`;
+                sub.textContent = `Time: ${formatTime(activity.timer)}  ·  Next: ${dist}m`;
+                fill.style.width = `${((activity.targetIdx) / RACE_CHECKPOINTS.length) * 100}%`;
+            }
+        }
+
+        function drawMinimap() {
+            const w = minimapCanvas.width;
+            const h = minimapCanvas.height;
+            const p = activePos();
+            const scale = 0.72; // pixels per world unit
+
+            mmCtx.clearRect(0, 0, w, h);
+            mmCtx.fillStyle = '#539e46';
+            mmCtx.fillRect(0, 0, w, h);
+
+            const toX = (wx) => w * 0.5 + (wx - p.x) * scale;
+            const toY = (wz) => h * 0.5 + (wz - p.z) * scale;
+
+            // River
+            mmCtx.strokeStyle = '#29b6f6';
+            mmCtx.lineWidth = 14 * scale;
+            mmCtx.lineCap = 'round';
+            mmCtx.beginPath();
+            for (let wz = -150; wz <= 150; wz += 12) {
+                const rx = getRiverCenterX(wz);
+                if (wz === -150) mmCtx.moveTo(toX(rx), toY(wz));
+                else mmCtx.lineTo(toX(rx), toY(wz));
+            }
+            mmCtx.stroke();
+
+            // Roads
+            mmCtx.strokeStyle = '#d7a96c';
+            mmCtx.lineWidth = 5.5 * scale;
+            for (const path of ROAD_PATHS) {
+                mmCtx.beginPath();
+                path.forEach((pt, idx) => {
+                    if (idx === 0) mmCtx.moveTo(toX(pt[0]), toY(pt[1]));
+                    else mmCtx.lineTo(toX(pt[0]), toY(pt[1]));
+                });
+                mmCtx.stroke();
+            }
+
+            // Bridges
+            mmCtx.fillStyle = '#8d5524';
+            for (const b of BRIDGES) {
+                mmCtx.fillRect(toX(b.x - b.length * 0.45), toY(b.z - b.width * 0.45), b.length * 0.9 * scale, b.width * 0.9 * scale);
+            }
+
+            // Buildings
+            for (const b of buildingMapMarkers) {
+                mmCtx.fillStyle = b.color;
+                mmCtx.fillRect(toX(b.x - b.w * 0.5), toY(b.z - b.h * 0.5), Math.max(3, b.w * scale), Math.max(3, b.h * scale));
+            }
+
+            // Uncollected Laddoos (small golden dots)
+            mmCtx.fillStyle = '#ffd54f';
+            for (const l of laddoos) {
+                if (l.collected) continue;
+                mmCtx.beginPath();
+                mmCtx.arc(toX(l.mesh.position.x), toY(l.mesh.position.z), 2.1, 0, Math.PI * 2);
+                mmCtx.fill();
+            }
+
+            // Active Mission / Checkpoint Target
+            if (activity.mode !== 'none') {
+                const tPos = activity.mode === 'delivery'
+                    ? DELIVERY_TARGETS[activity.targetIdx].pos
+                    : RACE_CHECKPOINTS[activity.targetIdx];
+                mmCtx.fillStyle = activity.mode === 'delivery' ? '#ffeb3b' : '#00e676';
+                mmCtx.strokeStyle = '#ffffff';
+                mmCtx.lineWidth = 2;
+                mmCtx.beginPath();
+                mmCtx.arc(toX(tPos.x), toY(tPos.z), 5.5, 0, Math.PI * 2);
+                mmCtx.fill();
+                mmCtx.stroke();
+            }
+
+            // Jeep Icon
+            mmCtx.fillStyle = '#ff5722';
+            mmCtx.strokeStyle = '#fff';
+            mmCtx.lineWidth = 1.5;
+            mmCtx.beginPath();
+            mmCtx.arc(toX(car.pos.x), toY(car.pos.z), 4.2, 0, Math.PI * 2);
+            mmCtx.fill();
+            mmCtx.stroke();
+
+            // Player Direction Arrow at center
+            const yaw = player.inCar ? car.yaw : player.yaw;
+            mmCtx.save();
+            mmCtx.translate(w * 0.5, h * 0.5);
+            mmCtx.rotate(-yaw + Math.PI);
+            mmCtx.fillStyle = '#ffffff';
+            mmCtx.strokeStyle = '#1b1b1b';
+            mmCtx.lineWidth = 1.5;
+            mmCtx.beginPath();
+            mmCtx.moveTo(0, -7);
+            mmCtx.lineTo(5, 5);
+            mmCtx.lineTo(0, 2);
+            mmCtx.lineTo(-5, 5);
+            mmCtx.closePath();
+            mmCtx.fill();
+            mmCtx.stroke();
+            mmCtx.restore();
+        }
+
+        function toggleEnterExitCar() {
+            SoundFX.unlock();
+            if (player.inCar) {
+                player.inCar = false;
+                playerMesh.visible = true;
+                // Step out beside jeep
+                const sideX = Math.cos(car.yaw) * 2.3;
+                const sideZ = -Math.sin(car.yaw) * 2.3;
+                player.pos.set(car.pos.x + sideX, car.pos.y, car.pos.z + sideZ);
+                resolveCollisions(player.pos, player.radius);
+                player.pos.y = getSurfaceHeight(player.pos.x, player.pos.z, player.pos.y + 1);
+                player.velY = 0;
+                SoundFX.enterCar();
+            } else if (player.pos.distanceTo(car.pos) < 5.0) {
+                player.inCar = true;
+                playerMesh.visible = false;
+                SoundFX.enterCar();
+                showToast('🚙 Hopped into the Jeep! Press H to Honk');
+            }
+            syncTouchVisibility();
+        }
+
+        function cycleCameraMode() {
+            camState.modeIndex = (camState.modeIndex + 1) % 3;
+            const names = ['Dynamic Follow', 'Wide Chase', 'Free Orbit'];
+            camState.autoFollow = camState.modeIndex !== 2;
+            camState.dist = camState.modeIndex === 1 ? 14.5 : 8.5;
+            showToast(`📷 Camera: ${names[camState.modeIndex]}`);
+        }
+
+        function resetPosition() {
+            if (player.inCar) {
+                car.pos.set(-8, 0, 11);
+                car.yaw = 0.35;
+                car.speed = 0;
+            } else {
+                player.pos.set(-4, 0, 12);
+                player.velY = 0;
+            }
+            showToast('↺ Returned to Central Chowk');
+        }
+
+        // HUD Button Wiring
+        document.getElementById('start-btn').addEventListener('click', () => {
+            SoundFX.unlock();
+            document.getElementById('intro-card').classList.add('hidden');
+            showToast('Welcome to Dholakpur! Explore or hop in the Jeep!');
+        });
+        document.getElementById('btn-start-delivery').addEventListener('click', () => {
+            SoundFX.unlock();
+            startDeliveryMission();
+        });
+        document.getElementById('btn-cancel-activity').addEventListener('click', () => cancelActivity());
+        document.getElementById('btn-cam-mode').addEventListener('click', cycleCameraMode);
+        document.getElementById('btn-touch-toggle').addEventListener('click', () => {
+            touchState.enabled = !touchState.enabled;
+            syncTouchVisibility();
+        });
+        document.getElementById('btn-sound-toggle').addEventListener('click', (e) => {
+            const m = !SoundFX.isMuted();
+            SoundFX.setMuted(m);
+            e.target.textContent = m ? '🔇 Muted' : '🔊 Sound';
+        });
+        document.getElementById('btn-reset-pos').addEventListener('click', resetPosition);
+        promptEl.addEventListener('click', () => {
+            if (promptEl.dataset.action === 'car') toggleEnterExitCar();
+            else if (promptEl.dataset.action === 'delivery') startDeliveryMission();
+            else if (promptEl.dataset.action === 'race') startTimeTrial();
+        });
+
+        // =========================================================================
+        // 13. MAIN SIMULATION & GAME LOOP
+        // =========================================================================
+        let lastTime = performance.now();
+        let dustAccum = 0;
+        let totalTime = 0;
+
+        function updatePlayerOnFoot(dt) {
+            let moveX = 0, moveZ = 0;
+            if (keys['KeyW'] || keys['ArrowUp']) moveZ -= 1;
+            if (keys['KeyS'] || keys['ArrowDown']) moveZ += 1;
+            if (keys['KeyA'] || keys['ArrowLeft']) moveX -= 1;
+            if (keys['KeyD'] || keys['ArrowRight']) moveX += 1;
+
+            if (Math.abs(touchState.joyX) > 0.1 || Math.abs(touchState.joyY) > 0.1) {
+                moveX += touchState.joyX;
+                moveZ += touchState.joyY;
+            }
+
+            const len = Math.hypot(moveX, moveZ);
+            const sprinting = keys['ShiftLeft'] || keys['ShiftRight'] || touchState.sprint;
+            const moveSpeed = sprinting ? 12.2 : 7.8;
+
+            if (len > 0.05) {
+                const nx = moveX / Math.max(1, len);
+                const nz = moveZ / Math.max(1, len);
+                // Move relative to camera yaw
+                const sinY = Math.sin(camState.yaw);
+                const cosY = Math.cos(camState.yaw);
+                const wx = nx * cosY + nz * sinY;
+                const wz = -nx * sinY + nz * cosY;
+
+                player.pos.x += wx * moveSpeed * dt;
+                player.pos.z += wz * moveSpeed * dt;
+
+                const targetYaw = Math.atan2(wx, wz);
+                let diff = targetYaw - player.yaw;
+                while (diff > Math.PI) diff -= Math.PI * 2;
+                while (diff < -Math.PI) diff += Math.PI * 2;
+                player.yaw += diff * Math.min(1, dt * 12);
+
+                player.walkAnim += dt * (sprinting ? 15 : 10);
+            } else {
+                player.walkAnim = 0;
+            }
+
+            resolveCollisions(player.pos, player.radius, false);
+
+            // Keep outside car collider when on foot
+            const dCar = Math.hypot(player.pos.x - car.pos.x, player.pos.z - car.pos.z);
+            if (dCar < 2.0 && dCar > 0.001) {
+                const push = 2.0 - dCar;
+                player.pos.x += ((player.pos.x - car.pos.x) / dCar) * push;
+                player.pos.z += ((player.pos.z - car.pos.z) / dCar) * push;
+            }
+
+            // Gravity & Jump
+            const groundY = getSurfaceHeight(player.pos.x, player.pos.z, player.pos.y);
+            if ((keys['Space'] || touchState.jumpPressed) && player.grounded) {
+                player.velY = 9.2;
+                player.grounded = false;
+                SoundFX.jump();
+            }
+            player.velY -= 24 * dt;
+            player.pos.y += player.velY * dt;
+            if (player.pos.y <= groundY) {
+                player.pos.y = groundY;
+                player.velY = 0;
+                player.grounded = true;
+            } else {
+                player.grounded = false;
+            }
+
+            // Animate character limbs
+            playerMesh.position.copy(player.pos);
+            playerMesh.rotation.y = player.yaw;
+            const swing = len > 0.05 ? Math.sin(player.walkAnim) * 0.7 : 0;
+            const u = playerMesh.userData;
+            u.armL.rotation.x = swing;
+            u.armR.rotation.x = -swing;
+            u.legL.rotation.x = -swing;
+            u.legR.rotation.x = swing;
+        }
+
+        function updateCar(dt) {
+            const accelInput = (keys['KeyW'] || keys['ArrowUp'] || touchState.gas ? 1 : 0) -
+                (keys['KeyS'] || keys['ArrowDown'] || touchState.brake ? 1 : 0);
+            const steerInput = (keys['KeyA'] || keys['ArrowLeft'] || touchState.steerLeft ? 1 : 0) -
+                (keys['KeyD'] || keys['ArrowRight'] || touchState.steerRight ? 1 : 0);
+
+            if (player.inCar) {
+                const maxFwd = 27.0;
+                const maxRev = -11.0;
+                if (accelInput > 0) car.speed += 20.0 * dt;
+                else if (accelInput < 0) car.speed -= (car.speed > 0 ? 30.0 : 14.0) * dt;
+                else car.speed *= Math.pow(0.22, dt);
+
+                car.speed = Math.max(maxRev, Math.min(maxFwd, car.speed));
+
+                const targetSteer = steerInput * 0.55;
+                car.steerAngle += (targetSteer - car.steerAngle) * Math.min(1, dt * 9);
+
+                if (Math.abs(car.speed) > 0.35) {
+                    const turnFactor = Math.min(1, Math.abs(car.speed) / 7.5);
+                    const dir = car.speed >= 0 ? 1 : -1;
+                    car.yaw += car.steerAngle * 2.6 * turnFactor * dir * dt;
+                }
+            } else {
+                car.speed *= Math.pow(0.08, dt);
+                car.steerAngle *= Math.pow(0.05, dt);
+            }
+
+            // Move Car
+            const vx = Math.sin(car.yaw) * car.speed;
+            const vz = Math.cos(car.yaw) * car.speed;
+            car.pos.x += vx * dt;
+            car.pos.z += vz * dt;
+
+            const preX = car.pos.x, preZ = car.pos.z;
+            resolveCollisions(car.pos, car.radius, true);
+            if (Math.hypot(car.pos.x - preX, car.pos.z - preZ) > 0.04) {
+                car.speed *= 0.65;
+            }
+
+            const gY = getSurfaceHeight(car.pos.x, car.pos.z, car.pos.y + 1);
+            car.pos.y += (gY - car.pos.y) * Math.min(1, dt * 16);
+
+            // Update Jeep Visuals & Suspension Bounce
+            jeepMesh.position.copy(car.pos);
+            jeepMesh.rotation.y = car.yaw;
+
+            const body = jeepMesh.userData.bodyGroup;
+            const speedNorm = Math.abs(car.speed) / 27;
+            body.position.y = Math.sin(totalTime * 16) * 0.03 * speedNorm;
+            body.rotation.z = -car.steerAngle * 0.14 * speedNorm;
+            body.rotation.x = -accelInput * 0.045;
+
+            // Wheel spin & front steering
+            car.wheelSpin += car.speed * dt * 2.1;
+            for (const w of jeepMesh.userData.wheels) {
+                if (w.front) w.pivot.rotation.y = car.steerAngle;
+                w.tire.rotation.x = car.wheelSpin;
+                w.hub.rotation.x = car.wheelSpin;
+            }
+
+            // Tire Dust Particles
+            if (Math.abs(car.speed) > 6.0) {
+                dustAccum += dt * Math.abs(car.speed);
+                if (dustAccum > 1.8) {
+                    dustAccum = 0;
+                    const rx = car.pos.x - Math.sin(car.yaw) * 1.6;
+                    const rz = car.pos.z - Math.cos(car.yaw) * 1.6;
+                    spawnDust(rx + (Math.random() - 0.5) * 1.1, car.pos.y, rz + (Math.random() - 0.5) * 1.1);
+                }
+            }
+
+            // Speedometer HUD
+            const speedo = document.getElementById('speedo-pill');
+            speedo.classList.toggle('visible', player.inCar);
+            if (player.inCar) {
+                document.getElementById('speed-val').textContent = `${Math.round(Math.abs(car.speed) * 3.2)} km/h`;
+            }
+        }
+
+        function updateCamera(dt) {
+            const target = activePos();
+            const desiredDist = camState.modeIndex === 1
+                ? (player.inCar ? 15.5 : 11.5)
+                : (player.inCar ? 11.5 : 7.2);
+            camState.dist += (desiredDist - camState.dist) * Math.min(1, dt * 5);
+
+            if (camState.autoFollow && !isDragging && lookTouchId === null) {
+                if (player.inCar && Math.abs(car.speed) > 1.5) {
+                    const behindYaw = car.yaw + Math.PI;
+                    let diff = behindYaw - camState.yaw;
+                    while (diff > Math.PI) diff -= Math.PI * 2;
+                    while (diff < -Math.PI) diff += Math.PI * 2;
+                    camState.yaw += diff * Math.min(1, dt * 3.2);
+                }
+            }
+
+            const lookY = target.y + (player.inCar ? 1.8 : 1.55);
+            const horiz = Math.cos(camState.pitch) * camState.dist;
+            const cx = target.x + Math.sin(camState.yaw) * horiz;
+            const cz = target.z + Math.cos(camState.yaw) * horiz;
+            let cy = lookY + Math.sin(camState.pitch) * camState.dist;
+
+            const camGround = getTerrainHeight(cx, cz) + 1.0;
+            if (cy < camGround) cy = camGround;
+
+            camera.position.lerp(new THREE.Vector3(cx, cy, cz), Math.min(1, dt * 12));
+            camera.lookAt(target.x, lookY, target.z);
+
+            // Keep shadow frustum centered near player
+            sunLight.position.set(target.x + 70, target.y + 105, target.z + 55);
+            sunLight.target.position.copy(target);
+            sunLight.target.updateMatrixWorld();
+        }
+
+        function updateActivitiesAndCollectibles(dt) {
+            const p = activePos();
+            const collectRadius = player.inCar ? 2.6 : 1.55;
+
+            // 1. Collect Golden Laddoos
+            for (const l of laddoos) {
+                if (l.collected) continue;
+                l.phase += dt * 3.0;
+                l.mesh.rotation.y += dt * 2.2;
+                l.mesh.position.y = l.baseY + Math.sin(l.phase) * 0.18;
+
+                if (p.distanceTo(l.mesh.position) < collectRadius) {
+                    l.collected = true;
+                    l.mesh.visible = false;
+                    laddooCollected++;
+                    deliveryScore += 25;
+                    SoundFX.chime();
+                    spawnSparkleBurst(l.mesh.position, 0xffd54f, 18);
+                    updateHUDStats();
+                    if (laddooCollected === 30) {
+                        SoundFX.fanfare();
+                        showToast('🎉 ALL 30 GOLDEN LADDOOS COLLECTED!');
+                    } else {
+                        showToast(`🟡 Golden Laddoo! (${laddooCollected} / 30)`);
+                    }
+                }
+            }
+
+            // 2. Delivery Board / Race Arch Triggers & Contextual Prompts
+            const distCar = player.pos.distanceTo(car.pos);
+            const distDelivery = p.distanceTo(DELIVERY_STALL_POS);
+            const distArch = p.distanceTo(RACE_ARCH_POS);
+
+            const enterCarBtn = document.getElementById('btn-enter-car');
+            enterCarBtn.classList.toggle('visible', !player.inCar && distCar < 5.0);
+
+            if (!player.inCar && distCar < 5.0) {
+                promptEl.textContent = touchState.enabled ? 'Tap to Enter Jeep' : 'Press E to Enter Jeep';
+                promptEl.dataset.action = 'car';
+                promptEl.classList.add('visible');
+            } else if (distDelivery < 4.8 && activity.mode !== 'delivery') {
+                promptEl.textContent = '📦 Tap / Click to Start Sweet Delivery!';
+                promptEl.dataset.action = 'delivery';
+                promptEl.classList.add('visible');
+            } else if (activity.mode === 'none' && activity.raceStartCooldown <= 0 && distArch < 4.5 && player.inCar) {
+                startTimeTrial();
+            } else if (distArch < 5.5 && activity.mode === 'none' && !player.inCar) {
+                promptEl.textContent = '🏁 Drive through Archway (or Tap) for Time Trial!';
+                promptEl.dataset.action = 'race';
+                promptEl.classList.add('visible');
+            } else {
+                promptEl.classList.remove('visible');
+            }
+
+            if (activity.raceStartCooldown > 0) activity.raceStartCooldown -= dt;
+
+            // 3. Active Delivery Mission Update
+            if (activity.mode === 'delivery') {
+                activity.timer -= dt;
+                const target = DELIVERY_TARGETS[activity.targetIdx];
+                beaconRing.rotation.z += dt * 1.5;
+
+                // Floating Arrow pointing to target
+                dirArrowPivot.visible = true;
+                dirArrowPivot.position.set(p.x, p.y + (player.inCar ? 3.2 : 2.8), p.z);
+                dirArrowPivot.lookAt(target.pos.x, dirArrowPivot.position.y, target.pos.z);
+
+                if (p.distanceTo(target.pos) < (player.inCar ? 5.2 : 4.0)) {
+                    const bonus = 100 + Math.ceil(activity.timer) * 3;
+                    deliveryScore += bonus;
+                    SoundFX.fanfare();
+                    spawnSparkleBurst(target.pos.clone().add(new THREE.Vector3(0, 1.5, 0)), 0x66bb6a, 24);
+                    updateHUDStats();
+                    showToast(`🎉 Delivered to ${target.name}! +${bonus} pts!`);
+                    startDeliveryMission(); // Auto-generate next route
+                } else if (activity.timer <= 0) {
+                    showToast('⏰ Delivery Time Up! Try again!');
+                    cancelActivity();
+                } else {
+                    updateHUDActivity();
+                }
+            }
+
+            // 4. Active Time-Trial Race Update
+            if (activity.mode === 'race') {
+                activity.timer += dt;
+                const cp = RACE_CHECKPOINTS[activity.targetIdx];
+                cpActiveRing.scale.setScalar(1 + Math.sin(totalTime * 6) * 0.05);
+
+                dirArrowPivot.visible = true;
+                dirArrowPivot.position.set(p.x, p.y + (player.inCar ? 3.2 : 2.8), p.z);
+                dirArrowPivot.lookAt(cp.x, dirArrowPivot.position.y, cp.z);
+
+                const d2d = Math.hypot(p.x - cp.x, p.z - cp.z);
+                if (d2d < 5.6) {
+                    SoundFX.checkpoint();
+                    spawnSparkleBurst(new THREE.Vector3(cp.x, cp.y + 2, cp.z), 0x00e676, 14);
+                    activity.targetIdx++;
+                    if (activity.targetIdx >= RACE_CHECKPOINTS.length) {
+                        const finishTime = activity.timer;
+                        const isBest = !bestLapTime || finishTime < bestLapTime;
+                        if (isBest) {
+                            bestLapTime = finishTime;
+                            try { localStorage.setItem('dholakpur_best_lap', bestLapTime.toFixed(2)); } catch (_) { }
+                        }
+                        deliveryScore += 150;
+                        SoundFX.fanfare();
+                        updateHUDStats();
+                        showToast(`🏆 Finish! ${formatTime(finishTime)}${isBest ? ' (NEW BEST!)' : ''}`);
+                        activity.raceStartCooldown = 4.0;
+                        cancelActivity();
+                    } else {
+                        updateRaceRings();
+                    }
+                }
+                updateHUDActivity();
+            }
+        }
+
+        function updateEnvironment(dt) {
+            totalTime += dt;
+
+            // Drifting Clouds
+            for (const c of clouds) {
+                c.mesh.position.x += c.speed * dt;
+                if (c.mesh.position.x > 240) c.mesh.position.x = -240;
+            }
+
+            // Fluttering Palace Flags & Glowing Stall Ring
+            for (let i = 0; i < palaceFlags.length; i++) {
+                palaceFlags[i].rotation.y = Math.sin(totalTime * 5 + i) * 0.25;
+            }
+            if (deliveryBoardMesh) {
+                deliveryBoardMesh.scale.setScalar(1 + Math.sin(totalTime * 4) * 0.08);
+            }
+
+            // Gentle Water Ripples
+            const pos = waterMesh.geometry.attributes.position;
+            for (let i = 0; i < pos.count; i++) {
+                const bx = waterBasePos[i * 3];
+                const bz = waterBasePos[i * 3 + 2];
+                pos.setY(i, -0.58 + Math.sin(bz * 0.28 + totalTime * 2.4 + bx * 0.2) * 0.09);
+            }
+            pos.needsUpdate = true;
+        }
+
+        function animate(now) {
+            requestAnimationFrame(animate);
+            const dt = Math.min(0.05, (now - lastTime) / 1000);
+            lastTime = now;
+
+            if (toastTimer > 0) {
+                toastTimer -= dt;
+                if (toastTimer <= 0) toastEl.classList.remove('show');
+            }
+
+            if (!player.inCar) updatePlayerOnFoot(dt);
+            updateCar(dt);
+            updateLivingEntities(dt);
+            updateActivitiesAndCollectibles(dt);
+            updateParticles(dt);
+            updateEnvironment(dt);
+            updateCamera(dt);
+            drawMinimap();
+
+            renderer.render(scene, camera);
+        }
+
+        // Resize Handler
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // Initial placement
+        car.pos.y = getSurfaceHeight(car.pos.x, car.pos.z, 10);
+        jeepMesh.position.copy(car.pos);
+        jeepMesh.rotation.y = car.yaw;
+        player.pos.y = getSurfaceHeight(player.pos.x, player.pos.z, 10);
+
+        requestAnimationFrame(animate);
+    </script>
+</body>
+
+</html>
